@@ -13,6 +13,7 @@ final class AccessibilityWheelUITests: XCTestCase {
 
     func testEachWheelIsOneLabelledValuedElement() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["-settings.homeLang", "de", "-settings.partnerLang", "en"]
         app.launch()
 
         // The mic alert may appear on a fresh container; dismiss whichever

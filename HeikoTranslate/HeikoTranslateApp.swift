@@ -26,7 +26,18 @@ struct HeikoTranslateApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Group {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-DuoDemo") {
+                    DuoDemo(design: DuoDesign(rawValue: UserDefaults.standard.string(forKey: "DuoDesign") ?? "") ?? .captions,
+                            stillAt: UserDefaults.standard.object(forKey: "DuoStill").map { _ in UserDefaults.standard.double(forKey: "DuoStill") })
+                } else {
+                    ContentView()
+                }
+                #else
+                ContentView()
+                #endif
+            }
                 .modifier(TextSizeOverride(step: textSizeStep))
         }
     }

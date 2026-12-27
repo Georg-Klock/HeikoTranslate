@@ -113,6 +113,10 @@ struct ContentView: View {
     /// points at the newest message.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSettings = false
+    @State private var tabletop = false
+    @State private var demo = false
+    @State private var sharingFrom = 0
+
     /// SPIKE — ties the pill to the sheet so one can morph into the other.
     @Namespace private var pillMorph
     /// SPIKE — true once a connection has been slow enough to deserve a ring.
@@ -137,16 +141,16 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            backgroundGradient.ignoresSafeArea()
-            // Insets drive the layout because the two target phones differ
-            // sharply: the 14 Pro has a Dynamic Island and a home indicator,
-            // the iPhone SE has neither. Fixed margins that look right on one
-            // look wrong on the other.
-            GeometryReader { geo in
-                conversation(
-                    topInset: geo.safeAreaInsets.top,
-                    bottomInset: geo.safeAreaInsets.bottom
-                )
+            if demo {
+                DuoDemo(onClose: { demo = false })
+            } else if tabletop {
+                tabletopView
+            } else {
+                backgroundGradient.ignoresSafeArea()
+                GeometryReader { geo in
+                    conversation(topInset: geo.safeAreaInsets.top,
+                                 bottomInset: geo.safeAreaInsets.bottom)
+                }
             }
         }
         // onDismiss, not a callback from the Done button: the sheet can also be
@@ -156,7 +160,14 @@ struct ContentView: View {
         .sheet(isPresented: $showingSettings, onDismiss: {
             viewModel.languageSelectionDidFinish()
         }) {
-            LanguageSettingsSheet(viewModel: viewModel)
+            LanguageSettingsSheet(viewModel: viewModel, openTabletop: {
+                sharingFrom = viewModel.messages.count
+                tabletop = true
+                showingSettings = false
+            }, openDemo: {
+                demo = true
+                showingSettings = false
+            })
                 .morphDestination(Self.pillMorphID, pillMorph)
         }
         // The revoked key takes the WHOLE screen, not a footnote — Georg's
@@ -199,6 +210,37 @@ struct ContentView: View {
             // and streaming would keep billing); becoming active resumes.
             viewModel.handleScenePhase(phase)
         }
+    }
+
+    private var tabletopView: some View {
+        VStack(spacing: 0) {
+            DuoReaders(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom),
+                       design: .captions, tabletop: true)
+            if let message = viewModel.errorMessage ?? viewModel.slotNotice?.text {
+                Text(message).font(.footnote).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button { tabletop = false } label: { Image(systemName: "chevron.backward") }
+                    .accessibilityLabel(viewModel.strings.done)
+                    .frame(width: 48, height: 48)
+                Spacer()
+                Button {
+                    if viewModel.isListening { sharingFrom = viewModel.messages.count }
+                    viewModel.toggleButton()
+                } label: {
+                    Image(systemName: viewModel.isListening ? "mic.fill" : "mic.slash")
+                        .frame(width: 64, height: 44)
+                        .background(Palette.micButton, in: Capsule())
+                }
+                .accessibilityLabel(viewModel.isListening ? viewModel.strings.stopListeningLabel : viewModel.strings.startListeningLabel)
+                Spacer()
+                Color.clear.frame(width: 48, height: 1)
+            }
+            .padding(.horizontal, 12)
+        }
+        .foregroundStyle(.white)
+        .background(Color.black.ignoresSafeArea())
+        .privacySensitive()
     }
 
     // MARK: - Conversation

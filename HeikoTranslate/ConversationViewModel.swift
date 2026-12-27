@@ -168,6 +168,14 @@ final class ConversationViewModel: ObservableObject {
     }
     @Published private(set) var isListening = false
     @Published private(set) var messages: [Message] = []
+    /// The service has already applied the turn gates. Readers only observe this commit.
+    func acceptUtterance(original: String, translation: String, fromHome: Bool) {
+        guard !original.isEmpty else { return }
+        messages.append(Message(original: original, translation: translation, fromHome: fromHome))
+        liveTranscript = ""
+        if !keyRevoked { errorMessage = nil }
+    }
+
     @Published private(set) var activity: GeminiLiveTranslationService.Activity = .idle
     /// Live, word-by-word transcript of what's being said right now, in the
     /// language it's spoken. Cleared when the turn finalizes into a message.
@@ -1347,15 +1355,7 @@ final class ConversationViewModel: ObservableObject {
                     self?.liveTranscript = text
                 },
                 onUtterance: { [weak self] original, translation, wasHome in
-                    guard let self, !original.isEmpty else { return }
-                    self.messages.append(Message(original: original, translation: translation, fromHome: wasHome))
-                    self.liveTranscript = ""
-                    // Translation is flowing, so the connection evidently
-                    // works — don't leave a stale error banner up. Unless
-                    // the key was revoked mid-conversation: a straggler
-                    // utterance landing after that verdict must not wipe
-                    // the one sentence that says what to do. GitHub #9.
-                    if !self.keyRevoked { self.errorMessage = nil }
+                    self?.acceptUtterance(original: original, translation: translation, fromHome: wasHome)
                 },
                 onActivity: { [weak self] activity in
                     self?.activity = activity

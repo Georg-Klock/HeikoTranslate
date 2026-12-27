@@ -1,0 +1,37 @@
+import XCTest
+
+final class DuoReaderUITests: XCTestCase {
+    func testBothReadersSurviveRotationAndLargeType() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoDemo", "-DuoStill", "11",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let home = app.otherElements["duo.home"]
+        let partner = app.otherElements["duo.partner"]
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(home.waitForExistence(timeout: 5))
+            XCTAssertTrue(partner.exists)
+            for (panel, line) in [(home, "Natürlich. Möchten Sie einen Beleg?"),
+                                  (partner, "Of course. Would you like a receipt?")] {
+                XCTAssertTrue(panel.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS %@", line)).firstMatch.exists)
+            }
+            XCTAssertEqual(partner.buttons.count, 0)
+        }
+    }
+
+    func testAllDesignsSwitchAroundTheSameTurn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoDemo", "-DuoStill", "11"]
+        app.launch()
+        for style in ["Gespräch", "Minimal", "Untertitel"] {
+            app.segmentedControls.buttons[style].tap()
+            XCTAssertTrue(app.otherElements["duo.home"].exists)
+            let partner = app.otherElements["duo.partner"]
+            XCTAssertTrue(partner.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "Would you like a receipt?")).firstMatch.exists)
+        }
+    }
+}

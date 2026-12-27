@@ -37,6 +37,8 @@ final class GermanUITests: XCTestCase {
         // now sits in a chat bubble on the side it will occupy, which says the
         // same thing without a word of German-as-instructions.
         "Fertig",
+        "Tischmodus",
+        "Demo ansehen",
         "Nutzung",
         // The two ends of the text-size slider. A letterform, not a word —
         // same standing as the flags: it means the same thing in every
