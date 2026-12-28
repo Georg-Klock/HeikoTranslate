@@ -115,6 +115,7 @@ struct ContentView: View {
     @State private var showingSettings = false
     private enum DuoMode { case standard, tabletop, magnifier, demo }
     @State private var mode = DuoMode.standard
+    @State private var nextMode: DuoMode?
     @State private var sharingFrom = 0
 
     /// SPIKE — ties the pill to the sheet so one can morph into the other.
@@ -159,19 +160,16 @@ struct ContentView: View {
         // nothing is torn down or opened at all (SPEC §4.4, #146).
         .sheet(isPresented: $showingSettings, onDismiss: {
             viewModel.languageSelectionDidFinish()
+            if let nextMode {
+                sharingFrom = viewModel.messages.count
+                mode = nextMode
+                self.nextMode = nil
+            }
         }) {
-            LanguageSettingsSheet(viewModel: viewModel, openTabletop: {
-                sharingFrom = viewModel.messages.count
-                mode = .tabletop
-                showingSettings = false
-            }, openMagnifier: {
-                sharingFrom = viewModel.messages.count
-                mode = .magnifier
-                showingSettings = false
-            }, openDemo: {
-                mode = .demo
-                showingSettings = false
-            })
+            LanguageSettingsSheet(viewModel: viewModel,
+                                  openTabletop: { selectMode(.tabletop) },
+                                  openMagnifier: { selectMode(.magnifier) },
+                                  openDemo: { selectMode(.demo) })
                 .morphDestination(Self.pillMorphID, pillMorph)
         }
         // The revoked key takes the WHOLE screen, not a footnote — Georg's
@@ -217,6 +215,11 @@ struct ContentView: View {
             // and streaming would keep billing); becoming active resumes.
             viewModel.handleScenePhase(phase)
         }
+    }
+
+    private func selectMode(_ selection: DuoMode) {
+        nextMode = selection
+        showingSettings = false
     }
 
     private var sharedInterpreter: some View {

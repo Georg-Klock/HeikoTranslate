@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source Tools/ios_device.sh
 
-BUNDLE_ID="com.klock.heikotranslate"
+BUNDLE_ID="com.klock.heikotranslate.duo"
 DEVICE="${1:-}"
 if [[ -z "$DEVICE" ]]; then
   DEVICE=$(first_reachable_ios_device_uuid || true)

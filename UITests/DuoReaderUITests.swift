@@ -24,9 +24,10 @@ final class DuoReaderUITests: XCTestCase {
 
     func testTabletopEntrySharesOnlyNewSpeechAndReturnsToOwner() {
         let app = XCUIApplication()
-        app.launchArguments = ["-UITestSettings", "YES", "-UITestSeed", "YES",
+        app.launchArguments = ["-UITestSeed", "YES",
                                "-settings.homeLang", "de", "-settings.partnerLang", "en"]
         app.launch()
+        app.buttons["Einstellungen"].tap()
         app.buttons["Duo"].tap()
         app.buttons["Tischmodus"].tap()
         let partner = app.otherElements["duo.partner"]

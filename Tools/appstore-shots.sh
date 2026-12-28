@@ -34,7 +34,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 WHICH="${1:-both}"
-APP_ID="com.klock.heikotranslate"
+APP_ID="com.klock.heikotranslate.duo"
 OUT=".build/appstore-raw"
 DERIVED=".build/appstore-dd"
 
