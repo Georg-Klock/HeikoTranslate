@@ -1,0 +1,207 @@
+import AVFoundation
+import SwiftUI
+
+/// A relative reading of light on the partner's side, not a calibrated lux value.
+/// The dead band prevents small exposure changes from restyling a sentence.
+enum DuoContrast: Equatable, Sendable {
+    case dim, standard, bright
+
+    func adjusted(aperture: Double, seconds: Double, iso: Double) -> Self {
+        guard aperture > 0, seconds > 0, iso > 0 else { return self }
+        let ev = log2(aperture * aperture * 100 / (seconds * iso))
+        guard ev.isFinite else { return self }
+        if ev < 3 || (self == .dim && ev < 4) { return .dim }
+        if ev > 9 || (self == .bright && ev > 8) { return .bright }
+        return .standard
+    }
+
+    func label(_ lang: TurnLogic.Lang) -> String {
+        switch self {
+        case .dim: return lang.duoText("Wenig Licht", "Low light", "Poca luz", "어두운 환경")
+        case .standard: return lang.duoText("Normal", "Normal", "Normal", "보통")
+        case .bright: return lang.duoText("Helles Licht", "Bright light", "Mucha luz", "밝은 환경")
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var duoContrast: DuoContrast = .standard
+}
+
+/// Only the serial queue touches the session and device. The app reads three
+/// exposure properties. No preview layer, image callbacks, audio or recording.
+private final class DuoLightMeter: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "duo.exposure")
+    private var session: AVCaptureSession?
+    private var device: AVCaptureDevice?
+
+    private func configure() -> Bool {
+        guard let rear = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let input = try? AVCaptureDeviceInput(device: rear) else { return false }
+        let capture = AVCaptureSession()
+        capture.automaticallyConfiguresApplicationAudioSession = false
+        if capture.canSetSessionPreset(.vga640x480) { capture.sessionPreset = .vga640x480 }
+        guard capture.canAddInput(input) else { return false }
+        capture.addInput(input)
+        // Keep autoexposure running without delivering any sample buffers to the app.
+        let output = AVCaptureVideoDataOutput()
+        guard capture.canAddOutput(output) else { return false }
+        capture.addOutput(output)
+        device = rear
+        session = capture
+        return true
+    }
+
+    func start() async -> Bool {
+        await withCheckedContinuation { result in
+            queue.async {
+                guard self.session != nil || self.configure(), let session = self.session else {
+                    result.resume(returning: false)
+                    return
+                }
+                if !session.isRunning { session.startRunning() }
+                result.resume(returning: session.isRunning)
+            }
+        }
+    }
+
+    func reading(after previous: DuoContrast) async -> DuoContrast? {
+        await withCheckedContinuation { result in
+            queue.async {
+                guard let device = self.device, let session = self.session,
+                      session.isRunning, !session.isInterrupted else {
+                    result.resume(returning: nil)
+                    return
+                }
+                let contrast = previous.adjusted(aperture: Double(device.lensAperture),
+                                                 seconds: device.exposureDuration.seconds,
+                                                 iso: Double(device.iso))
+                result.resume(returning: contrast)
+            }
+        }
+    }
+
+    func stop() {
+        queue.async {
+            if self.session?.isRunning == true { self.session?.stopRunning() }
+            self.session = nil
+            self.device = nil
+        }
+    }
+}
+
+struct DuoCameraCaptions: View {
+    @ObservedObject var model: ConversationViewModel
+    let sharingFrom: Int
+    let openOwnerSettings: () -> Void
+    let stop: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            DuoCaptureInterface(lang: model.homeLang, stop: stop,
+                                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom))
+            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom),
+                          reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+        }
+    }
+}
+
+@Observable private final class DuoLightState {
+    var contrast: DuoContrast = .standard
+    var unavailable = false
+}
+
+/// Both screens disclose camera use. Only the owner runs the meter, and the
+/// stop control removes this entire interface and its scene accessory.
+struct DuoCaptureInterface<Partner: View>: View {
+    let lang: TurnLogic.Lang
+    let stop: () -> Void
+    let partner: Partner
+    @Environment(\.scenePhase) private var phase
+    @State private var meter = DuoLightMeter()
+    @State private var light = DuoLightState()
+    @State private var accessoryAvailable = false
+
+    var body: some View {
+        captureInterface
+            .task(id: phase) {
+                guard phase == .active else { meter.stop(); return }
+                let allowed = await AVCaptureDevice.requestAccess(for: .video)
+                guard !Task.isCancelled else { return }
+                guard allowed, await meter.start() else {
+                    if !Task.isCancelled { light.unavailable = true }
+                    return
+                }
+                while !Task.isCancelled {
+                    let reading = await meter.reading(after: light.contrast)
+                    guard !Task.isCancelled else { return }
+                    light.unavailable = reading == nil
+                    if let reading { light.contrast = reading }
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                }
+            }
+            .onDisappear { meter.stop() }
+    }
+
+    @ViewBuilder private var captureInterface: some View {
+        #if compiler(>=6.4) && !DUO_SDK_27_0
+        if #available(iOS 27.1, *) {
+            meterControls.sceneAccessory {
+                CameraCaptureAccessory {
+                    DuoMeteredPartner(light: light, content: partner)
+                }
+                .onAvailabilityChange { available in accessoryAvailable = available }
+            }
+        } else { meterControls }
+        #else
+        meterControls
+        #endif
+    }
+
+    private var meterControls: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                if light.unavailable {
+                    Text(lang.duoText("Kamera nicht verfügbar", "Camera unavailable", "Cámara no disponible", "카메라를 사용할 수 없습니다"))
+                } else {
+                    Text(lang.duoText("Kamera an · Automatischer Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste automático", "카메라 켜짐 · 자동 대비"))
+                    Text(accessoryAvailable ? light.contrast.label(lang)
+                         : lang.duoText("Warte auf Außendisplay", "Waiting for cover display", "Esperando pantalla exterior", "외부 화면 대기 중"))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.footnote.weight(.medium))
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(lang.duoText("Kamera aus", "Camera off", "Apagar cámara", "카메라 끄기"), action: stop)
+                .font(.subheadline.weight(.medium)).buttonStyle(.bordered)
+                .frame(minHeight: 44).accessibilityIdentifier("duo.cameraOff")
+        }
+        .padding(.horizontal, 22).padding(.vertical, 6)
+        .background(Palette.backgroundTop)
+    }
+}
+
+private struct DuoMeteredPartner<Content: View>: View {
+    let light: DuoLightState
+    let content: Content
+
+    var body: some View {
+        content.environment(\.duoContrast, light.contrast)
+            .environment(\.duoCameraActive, true)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var duoCameraActive = false
+}
+
+private struct DuoPartnerDisplay: View {
+    @ObservedObject var model: ConversationViewModel
+    let sharingFrom: Int
+
+    var body: some View {
+        DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom), reader: .partner, design: .captions)
+            .foregroundStyle(.white).preferredColorScheme(.dark)
+    }
+}

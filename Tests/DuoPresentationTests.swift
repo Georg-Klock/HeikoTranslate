@@ -3,6 +3,21 @@ import XCTest
 
 @MainActor
 final class DuoPresentationTests: XCTestCase {
+    func testPartnerContrastFollowsExposureWithoutFlicker() {
+        func metered(_ previous: DuoContrast, _ ev: Double) -> DuoContrast {
+            previous.adjusted(aperture: 2, seconds: 4 / exp2(ev), iso: 100)
+        }
+        XCTAssertEqual(metered(.standard, 2), .dim)
+        XCTAssertEqual(metered(.dim, 3.5), .dim)
+        XCTAssertEqual(metered(.dim, 5), .standard)
+        XCTAssertEqual(metered(.standard, 8.5), .standard)
+        XCTAssertEqual(metered(.standard, 11), .bright)
+        XCTAssertEqual(metered(.bright, 8.5), .bright)
+        XCTAssertEqual(metered(.bright, 6), .standard)
+        XCTAssertEqual(DuoContrast.dim.adjusted(aperture: 0, seconds: 1, iso: 100), .dim)
+        XCTAssertEqual(DuoContrast.bright.adjusted(aperture: 2, seconds: .nan, iso: 50), .bright)
+    }
+
     func testPhysicalDemoReattachesAtCurrentTurnAndWrapsOnOneClock() throws {
         let playback = DuoDemoPlayback(elapsed: 4)
         let home = DuoDemoReader(playback: playback, reader: .home)
@@ -60,7 +75,7 @@ final class DuoPresentationTests: XCTestCase {
             let frame = DuoFrame(model: model, sharingFrom: model.messages.count)
             _ = DuoTabletop(frame: frame).body
             _ = DuoStage(frame: frame, design: .captions).body
-            _ = DuoMagnifier(model: model, sharingFrom: model.messages.count, openOwnerSettings: {}).body
+            _ = DuoCameraCaptions(model: model, sharingFrom: model.messages.count, openOwnerSettings: {}, stop: {}).body
             XCTAssertTrue(frame.turns.isEmpty)
         }
         XCTAssertEqual(model.serviceStartCount, starts)

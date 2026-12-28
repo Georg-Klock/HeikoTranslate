@@ -31,13 +31,13 @@ targets:
         # words as the policy's "Wo die Daten hingehen". German is a DRAFT
         # awaiting Georg's approval (PR #180). xAI is not named because no xAI
         # key ships; adding one means adding it here and to the policy.
-        NSCameraUsageDescription: "Die Sprechlupe zeigt das Mundbild Ihres Gegenübers vergrößert. Das Kamerabild bleibt auf diesem iPhone und wird nicht gespeichert."
+        NSCameraUsageDescription: "Die Kamera misst das Licht für den Kontrast der Untertitel auf dem Außendisplay. Die App zeigt, speichert und überträgt keine Kamerabilder."
         NSMicrophoneUsageDescription: "Heiko Translate braucht Zugriff auf das Mikrofon, um gesprochene Sprache zu übersetzen. Die Sprachaufnahme wird dazu an einen Übersetzungsdienst gesendet: OpenAI (voreingestellt), Google Gemini oder Soniox."
         # Shown (very quietly) in the UI corner: one plain number, no build
         # in parentheses. Bump BOTH on every install to a real device, so
         # "is my phone current?" is answerable at a glance.
         CFBundleShortVersionString: "2.4"
-        CFBundleVersion: "99"
+        CFBundleVersion: "100"
         # Two letters naming the experiment this build carries, appended to
         # the pill: "2.4.75 EC". Empty on main and on anything heading for
         # TestFlight — an unmarked number is a normal build, which is the

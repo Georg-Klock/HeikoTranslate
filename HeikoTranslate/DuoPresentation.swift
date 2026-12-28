@@ -86,6 +86,10 @@ struct DuoReaderView: View {
     var openOwnerSettings: (() -> Void)? = nil
     var isDemo = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.duoContrast) private var contrast
+    @Environment(\.duoCameraActive) private var cameraActive
+    private var secondaryInk: Color { contrast == .bright ? Color(white: 0.8) : .secondary }
+    private var primaryInk: Color { contrast == .dim ? Color(white: 0.90) : .white }
     private var lang: TurnLogic.Lang { frame.language(reader) }
     private var other: TurnLogic.Lang { reader == .home ? frame.partner : frame.home }
     private var status: String {
@@ -119,6 +123,12 @@ struct DuoReaderView: View {
                         .background(Palette.pill, in: Capsule())
                         .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
                     Spacer(minLength: 4)
+                    if cameraActive {
+                        Text(lang.duoText("Kamera an · Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste", "카메라 켜짐 · 자동 대비"))
+                            .font(.footnote.weight(.medium)).foregroundStyle(secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                    }
                     listeningStatus
                 }
             }
@@ -136,7 +146,7 @@ struct DuoReaderView: View {
                         if !frame.draft.isEmpty {
                             Text(frame.draft)
                                 .font(.title3)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(secondaryInk)
                                 .padding(.horizontal, ChatMetrics.textHorizontal).padding(.vertical, 8)
                                 .background(Palette.foreignBubble.opacity(0.55), in: RoundedRectangle(cornerRadius: ChatMetrics.radius))
                                 .frame(maxWidth: .infinity, alignment: frame.draftFromHome.map { $0 ? .trailing : .leading } ?? .center)
@@ -169,6 +179,7 @@ struct DuoReaderView: View {
         let lines = frame.lines(turn, for: reader)
         let current = turn.id == frame.turns.last?.id && frame.draft.isEmpty
         let alignment: HorizontalAlignment = turn.fromHome ? .trailing : .leading
+        let weight: Font.Weight = contrast == .bright ? .bold : .medium
         let bubble = design == .conversation || (design == .captions && (reader == .home || current))
         let shape = ChatBubbleShape(tailOnRight: turn.fromHome, hasTail: current)
         return VStack(alignment: alignment, spacing: ChatMetrics.lineGap) {
@@ -178,12 +189,12 @@ struct DuoReaderView: View {
                     .accessibilityLabel(UIStrings.of(lang).languageNames[turn.fromHome ? frame.home : frame.partner] ?? "")
             }
             Text(lines.primary)
-                .font(current ? (reader == .partner ? .largeTitle.weight(.medium) : .title.weight(.medium)) : .title3)
+                .font(current ? (reader == .partner ? .largeTitle.weight(weight) : .title.weight(weight)) : .title3)
                 .tracking(ChatMetrics.primaryTracking)
-                .foregroundStyle(current ? Color.white : Color.secondary)
+                .foregroundStyle(current ? primaryInk : secondaryInk)
                 .environment(\.locale, Locale(identifier: lang.rawValue))
             if design == .conversation || (current && !typeSize.isAccessibilitySize && design == .captions) {
-                Text(lines.secondary).font(.subheadline).foregroundStyle(.secondary)
+                Text(lines.secondary).font(.subheadline).foregroundStyle(secondaryInk)
                     .environment(\.locale, Locale(identifier: other.rawValue))
             }
         }

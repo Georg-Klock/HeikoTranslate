@@ -113,7 +113,7 @@ struct ContentView: View {
     /// points at the newest message.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSettings = false
-    private enum DuoMode { case standard, tabletop, magnifier, demo }
+    private enum DuoMode { case standard, tabletop, cameraCaptions, demo }
     @State private var mode = DuoMode.tabletop
     @State private var nextMode: DuoMode?
     @State private var pairAtSheetOpen: [TurnLogic.Lang] = []
@@ -146,7 +146,7 @@ struct ContentView: View {
         ZStack {
             if mode == .demo {
                 DuoDemo(onClose: { mode = .standard })
-            } else if mode == .tabletop || mode == .magnifier {
+            } else if mode == .tabletop || mode == .cameraCaptions {
                 sharedInterpreter
             } else {
                 backgroundGradient.ignoresSafeArea()
@@ -174,7 +174,7 @@ struct ContentView: View {
         }) {
             LanguageSettingsSheet(viewModel: viewModel,
                                   openTabletop: { selectMode(.tabletop) },
-                                  openMagnifier: { selectMode(.magnifier) },
+                                  openCameraCaptions: { selectMode(.cameraCaptions) },
                                   openDemo: { selectMode(.demo) })
                 .morphDestination(Self.pillMorphID, pillMorph)
         }
@@ -231,14 +231,15 @@ struct ContentView: View {
 
     private func openOwnerSettings() {
         pairAtSheetOpen = [viewModel.homeLang, viewModel.partnerLang]
-        if mode == .magnifier { mode = .tabletop }
+        if mode == .cameraCaptions { mode = .tabletop }
         showingSettings = true
     }
 
     private var sharedInterpreter: some View {
         VStack(spacing: 0) {
-            if mode == .magnifier {
-                DuoMagnifier(model: viewModel, sharingFrom: sharingFrom, openOwnerSettings: openOwnerSettings)
+            if mode == .cameraCaptions {
+                DuoCameraCaptions(model: viewModel, sharingFrom: sharingFrom,
+                                  openOwnerSettings: openOwnerSettings, stop: { mode = .tabletop })
             } else {
                 DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom), openOwnerSettings: openOwnerSettings)
             }

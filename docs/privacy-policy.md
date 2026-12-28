@@ -7,7 +7,7 @@ distribution. Internal testers do not need one; a public link is external
 testing by definition, so this is a **hard blocker**, not a nicety.
 <https://developer.apple.com/help/app-store-connect/test-a-beta-version/enter-test-information>
 
-The separate Duo prototype defaults to OpenAI Realtime. Its microphone prompt names OpenAI, Google Gemini and Soniox. The publication record below describes the original application.
+The separate Duo prototype defaults to OpenAI Realtime. Its microphone prompt names OpenAI, Google Gemini and Soniox. In two-screen mode the rear camera supplies exposure readings for automatic caption contrast. Both readers disclose camera use. No images reach the app, get saved or go to a vendor. The publication record below describes the original application.
 
 ## Where it lives
 

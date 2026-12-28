@@ -84,7 +84,8 @@ struct DuoDemo: View {
     var body: some View {
         VStack(spacing: 0) {
             if onDevice {
-                DuoCaptureInterface(lang: .de, partner: DuoDemoReader(playback: playback, reader: .partner))
+                DuoCaptureInterface(lang: .de, stop: { onDevice = false },
+                                    partner: DuoDemoReader(playback: playback, reader: .partner))
                 DuoDemoReader(playback: playback, reader: .home)
             } else {
                 gallery
@@ -146,12 +147,11 @@ struct DuoDemo: View {
     private var controls: some View {
         HStack(spacing: 12) {
             #if compiler(>=6.4) && !DUO_SDK_27_0
-            if #available(iOS 27.1, *) {
+            if #available(iOS 27.1, *), !onDevice {
                 Button {
-                    onDevice.toggle()
+                    onDevice = true
                 } label: {
-                    Label(onDevice ? "Kamera aus" : "Beide Displays mit Kamera",
-                          systemImage: onDevice ? "video.slash" : "video")
+                    Text("Beide Displays mit Kamera")
                         .font(.subheadline.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 34)

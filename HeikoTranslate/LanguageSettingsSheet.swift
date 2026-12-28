@@ -400,7 +400,7 @@ struct LanguageSettingsSheet: View {
     @ObservedObject var viewModel: ConversationViewModel
     static let duoName = "Duo"
     var openTabletop: () -> Void = {}
-    var openMagnifier: () -> Void = {}
+    var openCameraCaptions: () -> Void = {}
     var openDemo: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @AppStorage(TextSize.key) private var textSizeStep = TextSize.defaultStep
@@ -426,7 +426,7 @@ struct LanguageSettingsSheet: View {
                 HStack {
                     Menu {
                         Button(viewModel.homeLang.duoText("Tischmodus", "Tabletop", "Sobremesa", "탁상 모드"), action: openTabletop)
-                        Button(viewModel.homeLang.duoText("Sprechlupe mit Kamera", "Camera speech magnifier", "Lupa de conversación con cámara", "카메라로 입 모양 확대"), action: openMagnifier)
+                        Button(viewModel.homeLang.duoText("Beide Displays mit Kamera", "Both displays with camera", "Ambas pantallas con cámara", "카메라로 두 화면 사용"), action: openCameraCaptions)
                         Button(viewModel.homeLang.duoText("Demo ansehen", "Watch demo", "Ver demo", "데모 보기"), action: openDemo)
                             .disabled(viewModel.isListening || viewModel.isLaunching || viewModel.resumeWhenActive)
                     } label: {
