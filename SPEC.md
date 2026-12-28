@@ -396,3 +396,7 @@ Failure modes this prevents (all observed):
 - Saving or exporting conversations
 - Text input
 - More than one pair at a time (three-way conversations)
+
+## Duo prototype
+
+On the shared displays, prominence follows the reader's language. Both perspectives use the same committed turn ID. Original speech can appear provisionally before a translation exists. The original source side remains right for home and left for partner. On the cover, only the current shared exchange is visible. The language pill remains the entrance to owner settings. Closed and ordinary iPhone use retain the original one-button conversation. [Display geometry, camera consent and proposal comparison](docs/duo.md).

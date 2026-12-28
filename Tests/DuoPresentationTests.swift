@@ -38,9 +38,10 @@ final class DuoPresentationTests: XCTestCase {
         await model.beginListening()
         let starts = model.serviceStartCount
         XCTAssertEqual(starts, 1)
-        for tabletop in [true, false, true] {
+        for _ in 0..<3 {
             let frame = DuoFrame(model: model, sharingFrom: model.messages.count)
-            _ = DuoReaders(frame: frame, design: .captions, tabletop: tabletop).body
+            _ = DuoTabletop(frame: frame).body
+            _ = DuoStage(frame: frame, design: .captions).body
             XCTAssertTrue(frame.turns.isEmpty)
         }
         XCTAssertEqual(model.serviceStartCount, starts)
@@ -67,6 +68,14 @@ final class DuoPresentationTests: XCTestCase {
         }
         XCTAssertEqual(offline.turns.first?.id, attached.turns.first?.id)
         XCTAssertEqual(model.serviceStartCount, 0)
+    }
+
+    func testHorizontalHingeProducesBroadPortraitAndPanoramicCover() {
+        XCTAssertGreaterThan(DuoPanelGeometry.homeHeight, DuoPanelGeometry.homeWidth)
+        XCTAssertLessThan(DuoPanelGeometry.partnerHeight, DuoPanelGeometry.partnerWidth)
+        XCTAssertEqual(DuoPanelGeometry.homeHeight / DuoPanelGeometry.homeWidth, 2670.0 / 1878, accuracy: 0.001)
+        XCTAssertEqual(DuoPanelGeometry.partnerWidth / DuoPanelGeometry.partnerHeight, 2034.0 / 1398, accuracy: 0.001)
+        XCTAssertEqual(DuoPanelGeometry.homeWidth / DuoPanelGeometry.partnerWidth, 1, accuracy: 0.02)
     }
 
     func testUnknownSpeakerAndLongSentenceStayProvisionalAndUnabridged() {

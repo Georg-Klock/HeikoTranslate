@@ -106,6 +106,11 @@ struct DuoReaderView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: design == .conversation ? 8 : 16) {
+                        if frame.turns.isEmpty && frame.draft.isEmpty {
+                            Text(frame.listening ? lang.duoText("Bereit", "Ready", "Listo", "준비됨")
+                                 : lang.duoText("Gespräch beginnen", "Waiting for conversation", "Esperando la conversación", "대화 대기 중"))
+                                .font(.title2).foregroundStyle(.secondary)
+                        }
                         ForEach(frame.visibleTurns(design, reader: reader)) { turn in
                             row(turn)
                         }
@@ -119,13 +124,13 @@ struct DuoReaderView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .defaultScrollAnchor(.bottom)
+                .defaultScrollAnchor(design == .conversation ? .bottom : .center)
                 .onChange(of: frame.turns.last?.id) { proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: frame.draft) { proxy.scrollTo("end", anchor: .bottom) }
             }
         }
         .padding(.horizontal, reader == .home ? 22 : 18)
-        .padding(.vertical, 12)
+        .padding(.vertical, reader == .home ? 20 : 12)
         .background(Color.black)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(reader == .home ? "duo.home" : "duo.partner")
@@ -137,8 +142,8 @@ struct DuoReaderView: View {
         let alignment: HorizontalAlignment = turn.fromHome ? .trailing : .leading
         return VStack(alignment: alignment, spacing: 5) {
             if current && design != .conversation {
-                Text(turn.fromHome ? frame.home.endonym : frame.partner.endonym)
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Text(UIStrings.of(lang).languageNames[turn.fromHome ? frame.home : frame.partner] ?? "")
+                    .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
                     .accessibilityLabel(UIStrings.of(lang).languageNames[turn.fromHome ? frame.home : frame.partner] ?? "")
             }
             Text(lines.primary)
@@ -163,22 +168,16 @@ struct DuoReaderView: View {
     }
 }
 
-/// One physical screen in tabletop mode. Preview shows both readers upright.
-struct DuoReaders: View {
+/// The far reader faces the other end of the phone in the flat fallback.
+struct DuoTabletop: View {
     let frame: DuoFrame
-    let design: DuoDesign
-    let tabletop: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            let wide = geo.size.width > geo.size.height && !tabletop
-            let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                DuoReaderView(frame: frame, reader: tabletop ? .partner : .home, design: design)
-                    .rotationEffect(.degrees(tabletop ? 180 : 0))
-                Divider()
-                DuoReaderView(frame: frame, reader: tabletop ? .home : .partner, design: design)
-            }
+        VStack(spacing: 0) {
+            DuoReaderView(frame: frame, reader: .partner, design: .captions)
+                .rotationEffect(.degrees(180))
+            Divider()
+            DuoReaderView(frame: frame, reader: .home, design: .captions)
         }
         .foregroundStyle(.white)
         .background(Color.black)

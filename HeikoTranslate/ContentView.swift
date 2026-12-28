@@ -113,8 +113,8 @@ struct ContentView: View {
     /// points at the newest message.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSettings = false
-    @State private var tabletop = false
-    @State private var demo = false
+    private enum DuoMode { case standard, tabletop, magnifier, demo }
+    @State private var mode = DuoMode.standard
     @State private var sharingFrom = 0
 
     /// SPIKE — ties the pill to the sheet so one can morph into the other.
@@ -141,10 +141,10 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if demo {
-                DuoDemo(onClose: { demo = false })
-            } else if tabletop {
-                tabletopView
+            if mode == .demo {
+                DuoDemo(onClose: { mode = .standard })
+            } else if mode == .tabletop || mode == .magnifier {
+                sharedInterpreter
             } else {
                 backgroundGradient.ignoresSafeArea()
                 GeometryReader { geo in
@@ -162,10 +162,14 @@ struct ContentView: View {
         }) {
             LanguageSettingsSheet(viewModel: viewModel, openTabletop: {
                 sharingFrom = viewModel.messages.count
-                tabletop = true
+                mode = .tabletop
+                showingSettings = false
+            }, openMagnifier: {
+                sharingFrom = viewModel.messages.count
+                mode = .magnifier
                 showingSettings = false
             }, openDemo: {
-                demo = true
+                mode = .demo
                 showingSettings = false
             })
                 .morphDestination(Self.pillMorphID, pillMorph)
@@ -205,6 +209,9 @@ struct ContentView: View {
             // is requested now so the first tap goes straight to listening.
             await viewModel.prepareAtLaunch()
         }
+        .onChange(of: viewModel.keyRevoked) { _, revoked in
+            if revoked { mode = .standard }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Backgrounding stops the sessions (iOS kills the audio anyway,
             // and streaming would keep billing); becoming active resumes.
@@ -212,15 +219,18 @@ struct ContentView: View {
         }
     }
 
-    private var tabletopView: some View {
+    private var sharedInterpreter: some View {
         VStack(spacing: 0) {
-            DuoReaders(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom),
-                       design: .captions, tabletop: true)
+            if mode == .magnifier {
+                DuoMagnifier(model: viewModel, sharingFrom: sharingFrom)
+            } else {
+                DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom))
+            }
             if let message = viewModel.errorMessage ?? viewModel.slotNotice?.text {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
             HStack {
-                Button { tabletop = false } label: { Image(systemName: "chevron.backward") }
+                Button { mode = .standard } label: { Image(systemName: "chevron.backward") }
                     .accessibilityLabel(viewModel.strings.done)
                     .frame(width: 48, height: 48)
                 Spacer()

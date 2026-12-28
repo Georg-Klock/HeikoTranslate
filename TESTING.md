@@ -1620,3 +1620,13 @@ caught immediately.
 
 **The fix:** build L1 and L3 first, then never ship to L4 without them
 passing.
+
+## Duo prototype
+
+Build 94, Xcode 26.6 / iOS 26.5 simulator. The project L1 gate passed 352/352, including the reader projections, stable commit identity, sharing boundary, remounting during one service run, provisional unknown direction, long input and horizontal-hinge proportions. Existing service-level tests exercise interruption, overlap, stale capture callbacks, echo, connection loss, language arbitration and recovery. The accessibility scheme passed 4/4, covering settings, all three proposals, portrait/landscape rotation at accessibility XXXL and entry/exit of tabletop with pre-existing owner history. Debug simulator and signed device builds and an unsigned Release configuration compiled. All 14 local shell/Python harnesses passed, including the 154 build-number failure-window checks.
+
+Live L2 used one synthetic English request on Soniox and Gemini. Both returned German. The standalone probe's legacy footer labels an implicit-engine run Gemini, but the factory defaults to Soniox. Explicit Gemini L3 passed 89/89 assertions. Default Soniox L3 passed 87/89; both failures were de_pause (two speaker-stop releases and a seven-word first original). The single-case retry reproduced both. This engine-specific pause failure predates Duo and remains open.
+
+For the short English replay, the harness's speaker-stop release and commit timestamps were 4.1 and 5.2 seconds on Soniox, and 4.7 and 6.6 seconds on Gemini. These yield 1.1 and 1.9 seconds from detected release to commit respectively (one sample per engine, timing rounded to tenths). These are Mac replay observations; setup, physical microphone, visible pixels and acoustic playback need separate measurement. The gallery recording showed both reader regions changing on the same captured source frame for all four scripted commits. It measures a single simulator compositor, not skew between two physical panels.
+
+The ordinary iPhone install and device limitations are recorded in [the Duo notes](docs/duo.md). Instruments Power Profiler timed out attaching to the phone and returned no usable trace. Energy, thermal behavior and live on-device end-to-end latency have no measurement in this run.

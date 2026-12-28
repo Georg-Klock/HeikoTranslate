@@ -33,6 +33,8 @@ struct DuoDemo: View {
     @State private var design: DuoDesign
     @State private var elapsed: TimeInterval
     @State private var playing: Bool
+    @State private var presenting = ProcessInfo.processInfo.arguments.contains("-DuoPortfolio")
+    @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.scenePhase) private var phase
 
     init(design: DuoDesign = .captions, stillAt: Double? = nil, onClose: (() -> Void)? = nil) {
@@ -45,30 +47,49 @@ struct DuoDemo: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Heiko Translate Duo").font(.headline)
+                Text("Heiko Translate Duo").font(widthClass == .regular ? .title2.weight(.semibold) : .headline)
                 Spacer()
                 Text("Demo · DE / EN").font(.caption.monospaced()).foregroundStyle(.secondary)
+                Button { presenting.toggle() } label: {
+                    Image(systemName: presenting ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(presenting ? "Steuerung einblenden" : "Präsentieren")
                 if let onClose {
                     Button(action: onClose) { Image(systemName: "xmark") }
                         .frame(minWidth: 44, minHeight: 44).accessibilityLabel("Schließen")
                 }
             }.padding(.horizontal, 18)
-            Picker("Entwurf", selection: $design) {
-                ForEach(DuoDesign.allCases, id: \.self) { Text($0.title(.de)).tag($0) }
+            if !presenting {
+                Picker("Entwurf", selection: $design) {
+                    ForEach(DuoDesign.allCases, id: \.self) { Text($0.title(.de)).tag($0) }
+                }
+                .pickerStyle(.segmented).frame(maxWidth: 480).padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8)
-            DuoReaders(frame: DuoScript.frame(at: elapsed), design: design, tabletop: false)
-            HStack(spacing: 18) {
-                Button { playing.toggle() } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
-                    .accessibilityLabel(playing ? "Pause" : "Abspielen")
-                Button {
-                    elapsed = (floor(elapsed / DuoScript.secondsPerTurn) + 1) * DuoScript.secondsPerTurn + 3.1
-                } label: { Image(systemName: "forward.end.fill") }
-                    .accessibilityLabel("Nächster Satz")
+            DuoStage(frame: DuoScript.frame(at: elapsed), design: design)
+            if !presenting {
+                HStack(spacing: 18) {
+                    Button { playing.toggle() } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
+                        .accessibilityLabel(playing ? "Pause" : "Abspielen")
+                    Button {
+                        elapsed = (floor(elapsed / DuoScript.secondsPerTurn) + 1) * DuoScript.secondsPerTurn + 3.1
+                    } label: { Image(systemName: "forward.end.fill") }
+                        .accessibilityLabel("Nächster Satz")
+                }
+                .buttonStyle(.bordered).padding(8)
             }
-            .buttonStyle(.bordered).padding(8)
         }
-        .background(Color.black.ignoresSafeArea()).preferredColorScheme(.dark)
+        .tint(.white)
+        .foregroundStyle(.white)
+        .background(Color(white: 0.075).ignoresSafeArea()).preferredColorScheme(.dark)
+        #if DEBUG
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-DuoWideCanvas"),
+               let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft))
+            }
+        }
+        #endif
         .task(id: playing && phase == .active) {
             guard playing, phase == .active else { return }
             let clock = ContinuousClock()

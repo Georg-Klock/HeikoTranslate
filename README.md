@@ -180,3 +180,7 @@ TestAudio/                       Recorded utterances for L3 replay
 docs/                            ARCHITECTURE.md, history.md
 design/                          Icon sources and design iterations
 ```
+
+## iPhone Duo prototype
+
+Open the language pill and choose Duo for tabletop interpretation, a camera speech magnifier or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).

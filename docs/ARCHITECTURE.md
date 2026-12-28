@@ -646,3 +646,7 @@ here; take it from xAI's pricing page before running it for long.
   `Tools/l2probe.sh` exist to catch that quickly. (`Tools/livetest.py`, the
   Python twin, has been silent server-side since 2026-08-11 — #76, TESTING.md
   §L2 — so its failure is not evidence of an API change.)
+
+## Duo readers
+
+The [Duo architecture and display feasibility](duo.md) describe the two projections over the existing conversation owner, the tabletop fallback, the optional video-only magnifier and the isolated demo clock.

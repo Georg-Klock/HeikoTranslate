@@ -38,6 +38,7 @@ final class GermanUITests: XCTestCase {
         // same thing without a word of German-as-instructions.
         "Fertig",
         "Tischmodus",
+        "Sprechlupe mit Kamera",
         "Demo ansehen",
         "Nutzung",
         // The two ends of the text-size slider. A letterform, not a word —

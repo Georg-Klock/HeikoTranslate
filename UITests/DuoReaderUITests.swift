@@ -22,6 +22,22 @@ final class DuoReaderUITests: XCTestCase {
         }
     }
 
+    func testTabletopEntrySharesOnlyNewSpeechAndReturnsToOwner() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestSettings", "YES", "-UITestSeed", "YES",
+                               "-settings.homeLang", "de", "-settings.partnerLang", "en"]
+        app.launch()
+        app.buttons["Duo"].tap()
+        app.buttons["Tischmodus"].tap()
+        let partner = app.otherElements["duo.partner"]
+        XCTAssertTrue(partner.waitForExistence(timeout: 5))
+        XCTAssertTrue(partner.staticTexts["Waiting for conversation"].exists)
+        XCTAssertEqual(partner.buttons.count, 0)
+        XCTAssertFalse(app.buttons["Einstellungen"].exists)
+        app.buttons["Fertig"].tap()
+        XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
+    }
+
     func testAllDesignsSwitchAroundTheSameTurn() {
         let app = XCUIApplication()
         app.launchArguments = ["-DuoDemo", "-DuoStill", "11"]
