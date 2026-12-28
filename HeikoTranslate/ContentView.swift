@@ -114,9 +114,11 @@ struct ContentView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingSettings = false
     private enum DuoMode { case standard, tabletop, magnifier, demo }
-    @State private var mode = DuoMode.standard
+    @State private var mode = DuoMode.tabletop
     @State private var nextMode: DuoMode?
-    @State private var sharingFrom = 0
+    @State private var pairAtSheetOpen: [TurnLogic.Lang] = []
+    @State private var sharingBoundary: Int?
+    private var sharingFrom: Int { sharingBoundary ?? viewModel.messages.count }
 
     /// SPIKE — ties the pill to the sheet so one can morph into the other.
     @Namespace private var pillMorph
@@ -159,9 +161,13 @@ struct ContentView: View {
         // moment the chosen pair reaches the sessions — while the sheet is open
         // nothing is torn down or opened at all (SPEC §4.4, #146).
         .sheet(isPresented: $showingSettings, onDismiss: {
+            if !pairAtSheetOpen.isEmpty && pairAtSheetOpen != [viewModel.homeLang, viewModel.partnerLang] {
+                sharingBoundary = viewModel.messages.count
+            }
+            pairAtSheetOpen = []
             viewModel.languageSelectionDidFinish()
             if let nextMode {
-                sharingFrom = viewModel.messages.count
+                sharingBoundary = viewModel.messages.count
                 mode = nextMode
                 self.nextMode = nil
             }
@@ -205,6 +211,7 @@ struct ContentView: View {
             // Deliberately does NOT start listening (speak-at-launch loss is
             // an open bug; the app waits for a tap and says so). Permission
             // is requested now so the first tap goes straight to listening.
+            if sharingBoundary == nil { sharingBoundary = viewModel.messages.count }
             await viewModel.prepareAtLaunch()
         }
         .onChange(of: viewModel.keyRevoked) { _, revoked in
@@ -223,7 +230,8 @@ struct ContentView: View {
     }
 
     private func openOwnerSettings() {
-        mode = .standard
+        pairAtSheetOpen = [viewModel.homeLang, viewModel.partnerLang]
+        if mode == .magnifier { mode = .tabletop }
         showingSettings = true
     }
 
@@ -725,7 +733,7 @@ struct ContentView: View {
 
     private var micButton: some View {
         Button {
-            if mode != .standard && viewModel.isListening { sharingFrom = viewModel.messages.count }
+            if mode != .standard && viewModel.isListening { sharingBoundary = viewModel.messages.count }
             viewModel.toggleButton()
         } label: {
             HeikoMicFace(listening: viewModel.isListening, speaking: viewModel.isSpeaking,

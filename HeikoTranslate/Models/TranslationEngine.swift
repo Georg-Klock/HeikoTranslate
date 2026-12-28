@@ -35,18 +35,15 @@ enum TranslationEngine: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Soniox since 2026-09-24, by decision: it labels each word's language
-    /// instead of leaving direction to be inferred, and costs about a tenth of
-    /// the speech-to-speech engines. The trade is a synthetic voice in place
-    /// of one that follows the speaker (SPEC §6).
-    static let `default`: TranslationEngine = .soniox
+    /// Duo uses one bidirectional OpenAI Realtime session for both readers.
+    static let `default`: TranslationEngine = .openAIRealtime
 
     /// Bumped when the default changes in a way every phone should adopt.
     /// A phone whose stored choice predates the current generation is moved
     /// to the new default once; after that, a choice made on the sheet
     /// sticks. Without this, a phone that had picked an engine during testing
     /// would never see the new default.
-    static let defaultGeneration = 2
+    static let defaultGeneration = 3
     static let generationKey = "settings.engineGeneration"
 
     /// Where the choice is persisted.

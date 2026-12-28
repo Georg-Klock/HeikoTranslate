@@ -491,15 +491,18 @@ final class EngineTests: XCTestCase {
         defaults.removePersistentDomain(forName: "EngineTests")
     }
 
-    /// L1.139 — Soniox is the default, and a phone that picked an engine
+    /// L1.139 — OpenAI Realtime is the default, and a phone that picked an engine
     /// before the default changed is moved to it once; a choice made after
     /// that sticks.
     func testL1_139_newDefaultIsAdoptedOnceThenChoicesStick() {
-        XCTAssertEqual(TranslationEngine.default, .soniox)
+        XCTAssertEqual(TranslationEngine.default, .openAIRealtime)
         let defaults = UserDefaults(suiteName: "EngineTests139")!
         defer { defaults.removePersistentDomain(forName: "EngineTests139") }
-        defaults.set("openai-realtime", forKey: TranslationEngine.defaultsKey)   // picked while testing
-        XCTAssertEqual(TranslationEngine.load(from: defaults), .soniox, "moved to the new default once")
+        defaults.removePersistentDomain(forName: "EngineTests139")
+        XCTAssertEqual(TranslationEngine.load(from: defaults), .openAIRealtime, "fresh install")
+        defaults.set(2, forKey: TranslationEngine.generationKey)
+        defaults.set("soniox", forKey: TranslationEngine.defaultsKey)
+        XCTAssertEqual(TranslationEngine.load(from: defaults), .openAIRealtime, "moved to the new default once")
         defaults.set("gemini", forKey: TranslationEngine.defaultsKey)            // chosen afterwards
         XCTAssertEqual(TranslationEngine.load(from: defaults), .gemini, "a later choice sticks")
     }

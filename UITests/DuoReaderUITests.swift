@@ -27,6 +27,11 @@ final class DuoReaderUITests: XCTestCase {
         app.launchArguments = ["-UITestSeed", "YES",
                                "-settings.homeLang", "de", "-settings.partnerLang", "en"]
         app.launch()
+        let landingPartner = app.otherElements["duo.partner"]
+        XCTAssertTrue(landingPartner.waitForExistence(timeout: 5))
+        XCTAssertTrue(landingPartner.staticTexts["Waiting for conversation"].exists)
+        XCTAssertTrue(app.otherElements["duo.home"].exists)
+        app.buttons["Fertig"].tap()
         app.buttons["Einstellungen"].tap()
         app.buttons["Duo"].tap()
         app.buttons["Tischmodus"].tap()

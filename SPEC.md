@@ -201,9 +201,7 @@ stays one button (#91).
 A **Übersetzungsdienst** row picks the engine the sessions run on: Google
 Gemini, OpenAI Translate (two sessions), OpenAI Realtime (one
 session interpreting both ways), Soniox (text translation spoken by a synthetic
-voice) or Grok. **Soniox is the default since 2026-09-24**: it names each word's
-language and costs about a tenth of the others. Its voice is synthetic, not
-the speaker-like voice §6 describes for the speech-to-speech engines. The options are vendor names and are
+voice) or Grok. **Duo defaults to OpenAI Realtime.** Its two readers share a single bidirectional session. The options are vendor names and are
 shown untranslated in every UI language. It follows the wheels' rule: the
 choice is remembered at once and takes effect when the sheet closes, so
 switching mid-conversation restarts the translation exactly once, and closing

@@ -2,7 +2,7 @@
 
 ## Foundation
 
-The worktree starts at engine-picker commit `cc65b4493b54e768fd148b10b06bdefc1c741572`. It contains main at `72441d5` plus 17 commits. [PR 180](https://github.com/Georg-Klock/HeikoTranslate/pull/180) passed the L0, lint and L1 checks. Its Soniox default, engine picker and shared routing code are part of this prototype.
+The worktree starts at engine-picker commit `cc65b4493b54e768fd148b10b06bdefc1c741572`. It contains main at `72441d5` plus 17 commits. [PR 180](https://github.com/Georg-Klock/HeikoTranslate/pull/180) passed the L0, lint and L1 checks. Duo retains its engine picker and shared routing. Build 97 opens in horizontal-hinge Live captions and defaults to OpenAI Realtime. The back control opens the original single-reader view.
 
 ## Display feasibility
 

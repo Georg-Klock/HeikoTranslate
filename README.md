@@ -4,8 +4,9 @@ A one-button iPhone app for live speech translation between any two of four
 languages: German, English, Korean and Mexican Spanish. The pair is picked in
 settings and either language can take either side, so all six pairs are on
 offer; within a pair, who just spoke is worked out automatically. Built as a
-gift for Heiko. Voice-to-voice translation runs through Google's Gemini Live
-API.
+gift for Heiko. On the Duo branch, Live captions opens with German for the owner
+and English for the partner. OpenAI Realtime interprets both directions over
+one connection. The language sheet retains the engine picker.
 
 Four is a deliberate limit rather than how far the work got. Direction is
 inferred rather than known, and that inference only holds up between
@@ -27,7 +28,7 @@ release process in `docs/release.md` aren't process for its own sake;
 they're the actual experiment. "AI wrote good code" only means something if
 it can survive a few real days in someone's pocket.
 
-## How it works
+## How the Gemini engine works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/machine-dark.svg">
