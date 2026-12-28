@@ -46,6 +46,12 @@ The original and Duo owner views share HeikoFlagPill and HeikoMicFace, including
 
 ## Shared state and privacy
 
+### Device-specific engine choice
+
+The owner can select Soniox in the existing engine picker and use the same local credential as the original app. Both readers share one bidirectional translation stream. The separate Soniox speech synthesis connection supplies playback. The partner screen never opens its own connection.
+
+On a paired development device, the Debug launch arguments `-DuoLive -DuoLiveEngine soniox` save that choice through the picker’s normal preference and open the two readers with the microphone off. Later launches retain the selected engine. Fresh installs still default to OpenAI Realtime. Changing providers requires an explicit selection.
+
 ### Personal OpenAI credentials
 
 The iOS Debug build offers **Duo → OpenAI-Schlüssel** while interpreting is stopped. Key entry is confined to the owner screen. Before saving, an ephemeral WebSocket uses the interpreter's actual configuration and waits for `session.updated`. It sends no speech and closes after verification. A failed check leaves any existing Keychain entry intact. Both OpenAI engines look up the device entry when opening a connection. With no entry, the previous local plist lookup remains available. Removing a device entry does not revoke a key at OpenAI.
@@ -62,4 +68,4 @@ Selecting a sharing mode records the current message count. Only subsequent comm
 
 The separate application identifier allows this prototype to coexist with the original app. Build 96 launched normally on an iPhone 14 Pro. Build 98 ran the single-screen gallery on a physical Duo. Builds 99 and 100 displayed the fictional conversation on both physical panels on iOS 27.2.1. Build 100 removed the video preview. The app reported two foreground-active windows, 669 × 951 points inside and 678 × 466 points on the cover. The German and English views advanced through the same four scripted turns.
 
-Live two-person interpreting, audio routes, sustained thermals and energy, folding and locking during capture, contrast behavior across real lighting conditions, and optical display synchronization still require device verification. See [the test record](../TESTING.md#duo-prototype).
+Build 102 verified a synthetic German–English exchange through Soniox on both physical readers. Live two-person interpreting, audio routes, sustained thermals and energy, folding and locking during capture, contrast behavior across real lighting conditions, and optical display synchronization still require device verification. See [the test record](../TESTING.md#duo-prototype).

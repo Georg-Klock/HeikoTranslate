@@ -1684,3 +1684,19 @@ The physical test requires a handshake, one service start for the conversation, 
 The simulator L1 suite passed 358/358, including a separate synthetic Keychain item for save, failed replacement, rotation and removal. Additional tests cover local input checks, error classification and redaction of echoed keys. The unsigned Release build compiled without the Debug setup or replay entry points.
 
 All five UI tests passed on the iPhone 17 Pro simulator with iOS 26.5. The private setup test checks that the field is secure, an empty submission is disabled and neither a partner reader nor camera controls are present while the key is entered.
+
+### Build 102 · Soniox on both physical displays
+
+With the existing local Soniox credential in the signed Debug build, run
+
+```sh
+Tools/duo-device-replay.py --device "<paired iPhone>" --engine soniox --both-displays
+```
+
+The runner supplies a launch-only engine choice and checks the reported engine. The device rejects a missing or unsupported provider, or OpenAI key setup paired with Soniox, before opening either the test or key entry. The runner defaults to OpenAI Realtime for compatibility.
+
+On an open iPhone Duo, one Soniox service start translated the two synthetic card-payment and receipt fixtures in the expected directions. Both SwiftUI readers reported counts 0, 1 and 2. Both physical backlights were on. The German input took 3,544 ms from its final PCM block to the observed commit. The English reply took 3,576 ms. These are individual samples from one muted replay. The test excluded microphone input, acoustic echo, audible playback and optical refresh timing.
+
+The Soniox L2 receipt probe succeeded. L3 passed 87 of 89 checks. The two failures matched the pre-existing `de_pause` split. The single-case retry again reported two releases and seven words in the first original. L1 passed 360 of 360 checks, including explicit provider selection and isolation of the replay override from stored preferences. The unsigned Release build compiled.
+
+All six simulator UI tests passed, including rejection of OpenAI key setup during a Soniox replay. After the physical test the live view opened with both backlights on and the microphone idle. The device preferences contained Soniox, German and English.

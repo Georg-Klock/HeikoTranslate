@@ -3,10 +3,22 @@ import XCTest
 final class DuoReaderUITests: XCTestCase {
     func testKeyEntryIsPrivateAndCannotStartFromAnEmptyField() {
         let app = XCUIApplication()
-        app.launchArguments = ["-DuoRealtimeReplay", "-DuoRequireKey", "-DuoBothDisplays"]
+        app.launchArguments = ["-DuoRealtimeReplay", "-DuoRequireKey", "-DuoBothDisplays",
+                               "-settings.engine", "openai-realtime"]
         app.launch()
         XCTAssertTrue(app.secureTextFields["duo.key"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["duo.saveKey"].isEnabled)
+        XCTAssertFalse(app.otherElements["duo.partner"].exists)
+        XCTAssertFalse(app.buttons["duo.cameraOff"].exists)
+    }
+
+    func testSonioxReplayRefusesOpenAISetupBeforeSharing() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoRealtimeReplay", "-DuoRequireKey", "-DuoBothDisplays",
+                               "-settings.engine", "soniox"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Gerätetest · Konfiguration prüfen"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.secureTextFields["duo.key"].exists)
         XCTAssertFalse(app.otherElements["duo.partner"].exists)
         XCTAssertFalse(app.buttons["duo.cameraOff"].exists)
     }

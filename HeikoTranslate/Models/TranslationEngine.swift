@@ -78,7 +78,8 @@ enum TranslationEngine: String, CaseIterable, Identifiable {
         if defaults.integer(forKey: generationKey) < defaultGeneration {
             defaults.set(defaultGeneration, forKey: generationKey)
             defaults.set(TranslationEngine.default.rawValue, forKey: defaultsKey)
-            return .default
+            // Read back the effective choice so a launch-only override also
+            // works on first install without persisting the replay engine.
         }
         return defaults.string(forKey: defaultsKey).flatMap(TranslationEngine.init(rawValue:)) ?? .default
     }

@@ -33,16 +33,33 @@ final class DuoReplayAudioGraph: AudioGraphControlling {
 struct DuoReplayLauncher: View {
     @State private var needsKey = ProcessInfo.processInfo.arguments.contains("-DuoRequireKey")
 
+    // A replay must explicitly name its provider. Never send fixtures to a
+    // stored preference when the command is missing or misspells its engine.
+    static func engine(arguments: [String]) -> TranslationEngine? {
+        guard let index = arguments.firstIndex(of: "-" + TranslationEngine.defaultsKey),
+              arguments.indices.contains(index + 1),
+              let selection = TranslationEngine(rawValue: arguments[index + 1]),
+              selection == .openAIRealtime || selection == .soniox,
+              !arguments.contains("-DuoRequireKey") || selection == .openAIRealtime
+        else { return nil }
+        return selection
+    }
+
     var body: some View {
-        if needsKey {
-            DuoOpenAISetup(lang: .de) { needsKey = false }
+        if let engine = Self.engine(arguments: ProcessInfo.processInfo.arguments) {
+            if needsKey {
+                DuoOpenAISetup(lang: .de) { needsKey = false }
+            } else {
+                DuoRealtimeReplay(expectedEngine: engine)
+            }
         } else {
-            DuoRealtimeReplay()
+            Text("Gerätetest · Konfiguration prüfen")
         }
     }
 }
 
 struct DuoRealtimeReplay: View {
+    let expectedEngine: TranslationEngine
     @StateObject private var model = ConversationViewModel()
     @State private var status = "Gerätetest · synthetische Sprache"
     @Environment(\.scenePhase) private var phase
@@ -89,7 +106,8 @@ struct DuoRealtimeReplay: View {
         var sentAt: [ContinuousClock.Instant] = []
         var commitDelayMS: [Int] = []
         do {
-            guard model.homeLang == .de, model.partnerLang == .en, model.engine == .openAIRealtime,
+            guard model.homeLang == .de, model.partnerLang == .en,
+                  model.engine == expectedEngine,
                   model.messages.isEmpty else { throw ReplayError.configuration }
             let files = try ["de", "en"].map {
                 let file = try AVAudioFile(forReading: documents.appending(path: "duo-replay-\($0).wav"))

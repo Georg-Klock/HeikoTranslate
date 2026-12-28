@@ -445,6 +445,35 @@ final class EngineTests: XCTestCase {
 
     // MARK: - The switch
 
+    func testDuoReplayRequiresAnExplicitCompatibleEngine() {
+        let launch = ["app", "-DuoRealtimeReplay", "-settings.engine"]
+        XCTAssertEqual(DuoReplayLauncher.engine(arguments: launch + ["soniox"]), .soniox)
+        XCTAssertEqual(DuoReplayLauncher.engine(arguments: launch + ["openai-realtime", "-DuoRequireKey"]),
+                       .openAIRealtime)
+        XCTAssertNil(DuoReplayLauncher.engine(arguments: launch + ["soniox", "-DuoRequireKey"]))
+        XCTAssertNil(DuoReplayLauncher.engine(arguments: launch + ["unknown"]))
+        XCTAssertNil(DuoReplayLauncher.engine(arguments: launch))
+        XCTAssertNil(DuoReplayLauncher.engine(arguments: []))
+    }
+
+    func testDuoReplayOverrideDoesNotReplaceDeviceEngine() {
+        let suite = "DuoReplayEngineTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.removePersistentDomain(forName: suite)
+        let override = UserDefaults.argumentDomain
+        let previous = defaults.volatileDomain(forName: override)
+        defaults.removeVolatileDomain(forName: override)
+        defer {
+            defaults.removeVolatileDomain(forName: override)
+            defaults.setVolatileDomain(previous, forName: override)
+        }
+        defaults.setVolatileDomain([TranslationEngine.defaultsKey: "soniox"], forName: override)
+        XCTAssertEqual(TranslationEngine.load(from: defaults), .soniox)
+        let persisted = defaults.persistentDomain(forName: suite)
+        XCTAssertEqual(persisted?[TranslationEngine.defaultsKey] as? String, "openai-realtime")
+    }
+
     /// L1.133 — choosing an engine mid-conversation switches the sessions
     /// once, on dismissal, like a language change (#146); choosing the one
     /// already running costs nothing.

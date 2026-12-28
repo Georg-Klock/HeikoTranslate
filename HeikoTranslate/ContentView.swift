@@ -204,6 +204,11 @@ struct ContentView: View {
             #if DEBUG
             // A hardware handoff opens both readers with the microphone off.
             if ProcessInfo.processInfo.arguments.contains("-DuoLive") {
+                // Use the picker's normal persistence path on this device only.
+                if let name = UserDefaults.standard.string(forKey: "DuoLiveEngine"),
+                   let selection = TranslationEngine(rawValue: name) {
+                    viewModel.engine = selection
+                }
                 sharingBoundary = viewModel.messages.count
                 mode = .cameraCaptions
                 return
