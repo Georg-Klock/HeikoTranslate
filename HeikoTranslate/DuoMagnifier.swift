@@ -73,6 +73,7 @@ private struct MagnifierPreview: UIViewRepresentable {
 struct DuoMagnifier: View {
     @ObservedObject var model: ConversationViewModel
     let sharingFrom: Int
+    let openOwnerSettings: () -> Void
     @Environment(\.scenePhase) private var phase
     @State private var camera = MagnifierCamera()
     @State private var device: AVCaptureDevice?
@@ -85,7 +86,7 @@ struct DuoMagnifier: View {
     var body: some View {
         VStack(spacing: 0) {
             captureInterface
-            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom), reader: .home, design: .captions)
+            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom), reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.wasInterruptedNotification, object: camera.session)) { _ in
             unavailable = true

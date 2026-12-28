@@ -83,6 +83,7 @@ struct DuoReaderView: View {
     let frame: DuoFrame
     let reader: DuoReader
     let design: DuoDesign
+    var openOwnerSettings: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     private var lang: TurnLogic.Lang { frame.language(reader) }
     private var other: TurnLogic.Lang { reader == .home ? frame.partner : frame.home }
@@ -94,15 +95,28 @@ struct DuoReaderView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(lang.endonym).font(.headline)
-                Spacer(minLength: 4)
-                Label(status, systemImage: frame.hearing ? "waveform" : (frame.listening ? "mic" : "mic.slash"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            if reader == .home {
+                if let openOwnerSettings {
+                    Button(action: openOwnerSettings) { HeikoFlagPill(home: lang, partner: other) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(UIStrings.of(lang).settingsLabel)
+                } else {
+                    HeikoFlagPill(home: lang, partner: other)
+                        .accessibilityLabel(lang.endonym)
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            if reader == .partner {
+                HStack {
+                    Text(lang.flag + "  " + lang.endonym)
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Palette.pill, in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                    Spacer(minLength: 4)
+                    listeningStatus
+                }
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: design == .conversation ? 8 : 16) {
@@ -118,7 +132,9 @@ struct DuoReaderView: View {
                             Text(frame.draft)
                                 .font(.title3)
                                 .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: frame.draftFromHome == true ? .trailing : .leading)
+                                .padding(.horizontal, ChatMetrics.textHorizontal).padding(.vertical, 8)
+                                .background(Palette.foreignBubble.opacity(0.55), in: RoundedRectangle(cornerRadius: ChatMetrics.radius))
+                                .frame(maxWidth: .infinity, alignment: frame.draftFromHome.map { $0 ? .trailing : .leading } ?? .center)
                         }
                         Color.clear.frame(height: 1).id("end").accessibilityHidden(true)
                     }
@@ -128,26 +144,37 @@ struct DuoReaderView: View {
                 .onChange(of: frame.turns.last?.id) { proxy.scrollTo("end", anchor: .bottom) }
                 .onChange(of: frame.draft) { proxy.scrollTo("end", anchor: .bottom) }
             }
+            if reader == .home { listeningStatus }
         }
         .padding(.horizontal, reader == .home ? 22 : 18)
         .padding(.vertical, reader == .home ? 20 : 12)
-        .background(Color.black)
+        .background(Palette.backgroundTop)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(reader == .home ? "duo.home" : "duo.partner")
+    }
+
+    private var listeningStatus: some View {
+        Label(status, systemImage: frame.hearing ? "waveform" : (frame.listening ? "mic" : "mic.slash"))
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(frame.listening ? Color.secondary : Palette.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ turn: DuoFrame.Message) -> some View {
         let lines = frame.lines(turn, for: reader)
         let current = turn.id == frame.turns.last?.id && frame.draft.isEmpty
         let alignment: HorizontalAlignment = turn.fromHome ? .trailing : .leading
-        return VStack(alignment: alignment, spacing: 5) {
-            if current && design != .conversation {
+        let bubble = design == .conversation || (design == .captions && (reader == .home || current))
+        let shape = ChatBubbleShape(tailOnRight: turn.fromHome, hasTail: current)
+        return VStack(alignment: alignment, spacing: ChatMetrics.lineGap) {
+            if current && design == .minimal {
                 Text(UIStrings.of(lang).languageNames[turn.fromHome ? frame.home : frame.partner] ?? "")
                     .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
                     .accessibilityLabel(UIStrings.of(lang).languageNames[turn.fromHome ? frame.home : frame.partner] ?? "")
             }
             Text(lines.primary)
-                .font(current ? (reader == .partner ? .largeTitle.weight(.semibold) : .title.weight(.semibold)) : .title3)
+                .font(current ? (reader == .partner ? .largeTitle.weight(.medium) : .title.weight(.medium)) : .title3)
+                .tracking(ChatMetrics.primaryTracking)
                 .foregroundStyle(current ? Color.white : Color.secondary)
                 .environment(\.locale, Locale(identifier: lang.rawValue))
             if design == .conversation || (current && !typeSize.isAccessibilitySize && design == .captions) {
@@ -156,13 +183,18 @@ struct DuoReaderView: View {
             }
         }
         .multilineTextAlignment(turn.fromHome ? .trailing : .leading)
-        .padding(design == .conversation ? 10 : 0)
+        .padding(.horizontal, bubble ? ChatMetrics.textHorizontal : 0)
+        .padding(.vertical, bubble ? ChatMetrics.textVertical : 0)
         .background {
-            if design == .conversation {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(turn.fromHome ? Palette.homeBubble : Palette.foreignBubble)
+            if bubble { shape.fill(turn.fromHome ? Palette.homeBubble : Palette.foreignBubble) }
+        }
+        .overlay {
+            if bubble {
+                shape.stroke(turn.fromHome ? Palette.homeBubbleStroke : Palette.foreignBubbleStroke, lineWidth: 1)
             }
         }
+        .padding(.bottom, bubble ? ChatBubbleShape.overhang : 0)
+        .padding(turn.fromHome ? .leading : .trailing, reader == .home ? 28 : 10)
         .frame(maxWidth: .infinity, alignment: turn.fromHome ? .trailing : .leading)
         .accessibilityElement(children: .combine)
     }
@@ -171,13 +203,14 @@ struct DuoReaderView: View {
 /// The far reader faces the other end of the phone in the flat fallback.
 struct DuoTabletop: View {
     let frame: DuoFrame
+    var openOwnerSettings: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
             DuoReaderView(frame: frame, reader: .partner, design: .captions)
                 .rotationEffect(.degrees(180))
             Divider()
-            DuoReaderView(frame: frame, reader: .home, design: .captions)
+            DuoReaderView(frame: frame, reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
         }
         .foregroundStyle(.white)
         .background(Color.black)

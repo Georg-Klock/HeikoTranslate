@@ -34,7 +34,7 @@ final class DuoReaderUITests: XCTestCase {
         XCTAssertTrue(partner.waitForExistence(timeout: 5))
         XCTAssertTrue(partner.staticTexts["Waiting for conversation"].exists)
         XCTAssertEqual(partner.buttons.count, 0)
-        XCTAssertFalse(app.buttons["Einstellungen"].exists)
+        XCTAssertFalse(partner.buttons["Einstellungen"].exists)
         app.buttons["Fertig"].tap()
         XCTAssertTrue(app.buttons["Einstellungen"].waitForExistence(timeout: 5))
     }

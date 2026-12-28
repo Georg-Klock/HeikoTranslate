@@ -38,7 +38,19 @@ struct DuoStage: View {
             Text(reader == .home ? "Innendisplay" : "Außendisplay")
                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 .dynamicTypeSize(...DynamicTypeSize.large)
-            DuoReaderView(frame: frame, reader: reader, design: design)
+            VStack(spacing: 0) {
+                DuoReaderView(frame: frame, reader: reader, design: design)
+                if reader == .home {
+                    HeikoMicFace(listening: true, speaking: false, level: frame.hearing ? 0.45 : 0,
+                                 muted: false, slashProgress: 0, micScale: frame.hearing ? 1.08 : 1,
+                                 connectingNow: false, showConnectingSpinner: false, animatesRings: false)
+                        .scaleEffect(0.75)
+                        .frame(width: 90, height: 90)
+                        .padding(.bottom, 8)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background(Palette.backgroundTop)
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 22))
                 .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Color(white: 0.30), lineWidth: 1) }

@@ -222,12 +222,17 @@ struct ContentView: View {
         showingSettings = false
     }
 
+    private func openOwnerSettings() {
+        mode = .standard
+        showingSettings = true
+    }
+
     private var sharedInterpreter: some View {
         VStack(spacing: 0) {
             if mode == .magnifier {
-                DuoMagnifier(model: viewModel, sharingFrom: sharingFrom)
+                DuoMagnifier(model: viewModel, sharingFrom: sharingFrom, openOwnerSettings: openOwnerSettings)
             } else {
-                DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom))
+                DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom), openOwnerSettings: openOwnerSettings)
             }
             if let message = viewModel.errorMessage ?? viewModel.slotNotice?.text {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
@@ -237,15 +242,9 @@ struct ContentView: View {
                     .accessibilityLabel(viewModel.strings.done)
                     .frame(width: 48, height: 48)
                 Spacer()
-                Button {
-                    if viewModel.isListening { sharingFrom = viewModel.messages.count }
-                    viewModel.toggleButton()
-                } label: {
-                    Image(systemName: viewModel.isListening ? "mic.fill" : "mic.slash")
-                        .frame(width: 64, height: 44)
-                        .background(Palette.micButton, in: Capsule())
-                }
-                .accessibilityLabel(viewModel.isListening ? viewModel.strings.stopListeningLabel : viewModel.strings.startListeningLabel)
+                micButton
+                    .scaleEffect(0.65)
+                    .frame(width: 82, height: 74)
                 Spacer()
                 Color.clear.frame(width: 48, height: 1)
             }
@@ -414,30 +413,7 @@ struct ContentView: View {
 
     private var languagePill: some View {
         Button { showingSettings = true } label: {
-            HStack(spacing: PillLayout.gap) {
-                Text(viewModel.partnerLang.flag)
-                    .font(.system(size: PillLayout.flagSize))
-                // The design uses the SF Symbol, not three typed dots — which
-                // is also why there is no longer a "···" string to review.
-                // Not a decoration: it sits where a gear would have been and
-                // reads as "these two can change".
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.45))
-                Text(viewModel.homeLang.flag)
-                    .font(.system(size: PillLayout.flagSize))
-            }
-            .padding(.horizontal, PillLayout.horizontalPadding)
-            .padding(.vertical, PillLayout.verticalPadding)
-            // Glass, per the design. The transcript still fades out above the
-            // pill's lower edge, so what glass refracts here is mostly the
-            // background — a pill that is only 162pt wide cannot be a nav bar,
-            // and letting sharp text run out from either side of it was the
-            // worse of the two looks (simulator capture, this branch).
-            .glassOrSolid(Capsule(), fallback: Palette.pill)
-            .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
-            .shadow(color: .black.opacity(0.25), radius: 2, y: 4)
-            .contentShape(Capsule())
+            HeikoFlagPill(home: viewModel.homeLang, partner: viewModel.partnerLang)
         }
         .buttonStyle(.plain)
         .morphSource(Self.pillMorphID, pillMorph)
@@ -748,82 +724,14 @@ struct ContentView: View {
     }
 
     private var micButton: some View {
-        Button(action: viewModel.toggleButton) {
-            ZStack {
-                if viewModel.isListening {
-                    if viewModel.isSpeaking {
-                        SpeakingRipples()
-                            .transition(.opacity)
-                    } else {
-                        ListeningRings(level: viewModel.micLevel)
-                            .transition(.opacity)
-                    }
-                }
-
-                Color.clear
-                    .frame(width: 96, height: 96)
-                    .glassOrSolid(Circle(),
-                                  fallback: viewModel.isListening ? Palette.micButtonActive
-                                                                  : Palette.micButton)
-                    .overlay(
-                        Circle().stroke(Palette.micButtonStroke.opacity(viewModel.isListening ? 1.0 : 0.5),
-                                        lineWidth: MicGlyph.buttonStrokeWidth)
-                    )
-                    // Node 1:77 carries the same GLASS + DROP_SHADOW pair as
-                    // the pill; the button had the glass but not the shadow.
-                    .shadow(color: .black.opacity(0.25), radius: 2, y: 4)
-
-                // A microphone, not the flag pair. The flags moved to the pill
-                // at the top: they say WHICH languages, which is state, while
-                // this button says START AND STOP, which is an action. One
-                // glyph doing both jobs is what made the old face ambiguous.
-                //
-                // Georg's own icon, exported from the Figma as a template SVG
-                // — an OUTLINE mic on a stand. `mic.fill` was a stand-in and
-                // is a visibly different drawing.
-                // Amber and struck through while muted — the one state where
-                // speaking does nothing, so it has to be legible at a glance
-                // rather than inferred from a grey glyph. Amber, not red: this
-                // is a state the user chose, not a failure.
-                ZStack {
-                    // The glyph, with the slash's clearance CUT OUT of it
-                    // rather than laid over it. `destinationOut` inside a
-                    // compositing group removes those pixels, so the mic is
-                    // visibly interrupted by the slash instead of having a
-                    // line sitting on top of it — which is what makes a
-                    // struck-through symbol read at a glance.
-                    ZStack {
-                        Image("MicIcon")
-                            .renderingMode(.template)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: MicGlyph.width, height: MicGlyph.height)
-                        MicSlash()
-                            .trim(from: 0, to: slashProgress)
-                            .stroke(style: StrokeStyle(lineWidth: MicGlyph.maskWidth, lineCap: .round))
-                            .frame(width: MicGlyph.slashBox, height: MicGlyph.slashBox)
-                            .blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-
-                    // …and the slash itself, drawn into the gap it just made.
-                    MicSlash()
-                        .trim(from: 0, to: slashProgress)
-                        .stroke(style: StrokeStyle(lineWidth: MicGlyph.slashWidth, lineCap: .round))
-                        .frame(width: MicGlyph.slashBox, height: MicGlyph.slashBox)
-                }
-                .foregroundStyle(viewModel.micReadsAsMuted && !Self.forceConnectingPreview ? Palette.muted : .white)
-                .opacity(connectingNow ? MicGlyph.connectingOpacity : 1)
-                .scaleEffect(micScale)
-                .animation(.easeInOut(duration: 0.2), value: viewModel.micReadsAsMuted)
-
-                if showConnectingSpinner {
-                    RimSpinner(diameter: MicGlyph.ringDiameter,
-                               lineWidth: MicGlyph.slashWidth,
-                               color: MicGlyph.connectingGrey)
-                }
-            }
-            .frame(width: 200, height: 200)
+        Button {
+            if mode != .standard && viewModel.isListening { sharingFrom = viewModel.messages.count }
+            viewModel.toggleButton()
+        } label: {
+            HeikoMicFace(listening: viewModel.isListening, speaking: viewModel.isSpeaking,
+                         level: viewModel.micLevel, muted: viewModel.micReadsAsMuted && !Self.forceConnectingPreview,
+                         slashProgress: slashProgress, micScale: micScale, connectingNow: connectingNow,
+                         showConnectingSpinner: showConnectingSpinner)
         }
         .buttonStyle(.plain)
         // The ring waits out `connectingSpinnerDelay` before appearing, and
@@ -1045,4 +953,130 @@ private struct SpeakingRipples: View {
 
 #Preview {
     ContentView()
+}
+
+
+/// The language control and its read-only counterpart use the same face.
+struct HeikoFlagPill: View {
+    let home: TurnLogic.Lang
+    let partner: TurnLogic.Lang
+
+    var body: some View {
+        HStack(spacing: PillLayout.gap) {
+            Text(partner.flag)
+                .font(.system(size: PillLayout.flagSize))
+            // The design uses the SF Symbol, not three typed dots — which
+            // is also why there is no longer a "···" string to review.
+            // Not a decoration: it sits where a gear would have been and
+            // reads as "these two can change".
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.45))
+            Text(home.flag)
+                .font(.system(size: PillLayout.flagSize))
+        }
+        .padding(.horizontal, PillLayout.horizontalPadding)
+        .padding(.vertical, PillLayout.verticalPadding)
+        // Glass, per the design. The transcript still fades out above the
+        // pill's lower edge, so what glass refracts here is mostly the
+        // background — a pill that is only 162pt wide cannot be a nav bar,
+        // and letting sharp text run out from either side of it was the
+        // worse of the two looks (simulator capture, this branch).
+        .glassOrSolid(Capsule(), fallback: Palette.pill)
+        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+        .shadow(color: .black.opacity(0.25), radius: 2, y: 4)
+        .contentShape(Capsule())
+    }
+}
+
+/// Shared artwork for the live microphone and the fictional portfolio frame.
+struct HeikoMicFace: View {
+    let listening: Bool
+    let speaking: Bool
+    let level: Double
+    let muted: Bool
+    let slashProgress: CGFloat
+    let micScale: CGFloat
+    let connectingNow: Bool
+    let showConnectingSpinner: Bool
+    var animatesRings = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if listening && animatesRings && !reduceMotion {
+                if speaking {
+                    SpeakingRipples()
+                        .transition(.opacity)
+                } else {
+                    ListeningRings(level: level)
+                        .transition(.opacity)
+                }
+            }
+
+            Color.clear
+                .frame(width: 96, height: 96)
+                .glassOrSolid(Circle(),
+                              fallback: listening ? Palette.micButtonActive
+                                                              : Palette.micButton)
+                .overlay(
+                    Circle().stroke(Palette.micButtonStroke.opacity(listening ? 1.0 : 0.5),
+                                    lineWidth: MicGlyph.buttonStrokeWidth)
+                )
+                // Node 1:77 carries the same GLASS + DROP_SHADOW pair as
+                // the pill; the button had the glass but not the shadow.
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 4)
+
+            // A microphone, not the flag pair. The flags moved to the pill
+            // at the top: they say WHICH languages, which is state, while
+            // this button says START AND STOP, which is an action. One
+            // glyph doing both jobs is what made the old face ambiguous.
+            //
+            // Georg's own icon, exported from the Figma as a template SVG
+            // — an OUTLINE mic on a stand. `mic.fill` was a stand-in and
+            // is a visibly different drawing.
+            // Amber and struck through while muted — the one state where
+            // speaking does nothing, so it has to be legible at a glance
+            // rather than inferred from a grey glyph. Amber, not red: this
+            // is a state the user chose, not a failure.
+            ZStack {
+                // The glyph, with the slash's clearance CUT OUT of it
+                // rather than laid over it. `destinationOut` inside a
+                // compositing group removes those pixels, so the mic is
+                // visibly interrupted by the slash instead of having a
+                // line sitting on top of it — which is what makes a
+                // struck-through symbol read at a glance.
+                ZStack {
+                    Image("MicIcon")
+                        .renderingMode(.template)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: MicGlyph.width, height: MicGlyph.height)
+                    MicSlash()
+                        .trim(from: 0, to: slashProgress)
+                        .stroke(style: StrokeStyle(lineWidth: MicGlyph.maskWidth, lineCap: .round))
+                        .frame(width: MicGlyph.slashBox, height: MicGlyph.slashBox)
+                        .blendMode(.destinationOut)
+                }
+                .compositingGroup()
+
+                // …and the slash itself, drawn into the gap it just made.
+                MicSlash()
+                    .trim(from: 0, to: slashProgress)
+                    .stroke(style: StrokeStyle(lineWidth: MicGlyph.slashWidth, lineCap: .round))
+                    .frame(width: MicGlyph.slashBox, height: MicGlyph.slashBox)
+            }
+            .foregroundStyle(muted ? Palette.muted : .white)
+            .opacity(connectingNow ? MicGlyph.connectingOpacity : 1)
+            .scaleEffect(micScale)
+            .animation(.easeInOut(duration: 0.2), value: muted)
+
+            if showConnectingSpinner {
+                RimSpinner(diameter: MicGlyph.ringDiameter,
+                           lineWidth: MicGlyph.slashWidth,
+                           color: MicGlyph.connectingGrey)
+            }
+        }
+        .frame(width: 200, height: 200)
+    }
 }

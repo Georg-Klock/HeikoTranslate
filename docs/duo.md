@@ -34,6 +34,10 @@ The preferred open posture has a horizontal hinge. Heiko reads the large inner p
 
 [Watch the synchronized, fictional conversation](duo/heiko-duo-loop.mp4). The movie is an actual recording of the SwiftUI gallery on a large simulator canvas with system chrome cropped away. Script timing is fixed. It is not a recording of vendor inference or physical accessory activation.
 
+## Visual identity
+
+The original and Duo owner views share HeikoFlagPill and HeikoMicFace, including the original MicIcon asset, muted state, glass fallback and live microphone rings. Duo uses ChatBubbleShape, ChatMetrics and Palette for the indigo home turn, charcoal partner turn, hairline strokes and bilingual typography. The owner's listening state sits above the circular microphone. The cover has a compact reader-language capsule and a single large caption. Settings and microphone controls belong to the owner.
+
 ## Shared state and privacy
 
 ContentView owns the sole ConversationViewModel. The service submits a completed utterance through acceptUtterance. A DuoFrame borrows the shared messages by identity, carries the current provisional transcript and direction, and exposes localized status. Both readers project the same source/translation pair in the appropriate order. Turn arbitration, socket cardinality, audio capture, AEC, playback and reconnection stay in the existing pipeline. The gallery drives the same reader code from a separate clock and fictional data.
@@ -42,4 +46,4 @@ Selecting a sharing mode records the current message count. Only subsequent comm
 
 ## Verification
 
-The separate application identifier allows this prototype to coexist with the original app. Build 93 launched on an iPhone 14 Pro running iOS 27.2.1. Build 94, with the horizontal-hinge gallery and camera aid, installed alongside the original app. After the device unlocked, CoreDevice confirmed a normal launch on that iPhone. Full physical two-person interpreting, magnifier permission and rotation, audio routes, sustained thermals and energy, as well as native Duo folds, lock/unlock, accessory availability and optical display synchronization require device verification. See [the test record](../TESTING.md#duo-prototype).
+The separate application identifier allows this prototype to coexist with the original app. Build 96 installed alongside the original app and launched through its normal entry point on an iPhone 14 Pro running iOS 27.2.1. Full physical two-person interpreting, magnifier permission and rotation, audio routes, sustained thermals and energy, as well as native Duo folds, lock/unlock, accessory availability and optical display synchronization require device verification. See [the test record](../TESTING.md#duo-prototype).
