@@ -185,3 +185,5 @@ design/                          Icon sources and design iterations
 ## iPhone Duo prototype
 
 The app starts in tabletop Live captions. Open the language pill and choose Duo for the camera speech magnifier or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).
+
+For the fictional conversation on a physical Duo, unfold the phone and choose **Duo → Demo ansehen → Beide Displays mit Kamera**. Allow camera access for the visible speech magnifier. German stays on the inner screen. iOS presents English on the cover when eligible. **Kamera aus** stops capture and returns to the gallery. The demo uses no microphone or translation service.

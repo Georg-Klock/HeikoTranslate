@@ -30,6 +30,8 @@ struct HeikoTranslateApp: App {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-DuoRealtimeReplay") {
                     DuoRealtimeReplay()
+                } else if ProcessInfo.processInfo.arguments.contains("-DuoDeviceDemo") {
+                    DuoDemo(onDevice: true)
                 } else if ProcessInfo.processInfo.arguments.contains("-DuoDemo") {
                     DuoDemo(design: DuoDesign(rawValue: UserDefaults.standard.string(forKey: "DuoDesign") ?? "") ?? .captions,
                             stillAt: UserDefaults.standard.object(forKey: "DuoStill").map { _ in UserDefaults.standard.double(forKey: "DuoStill") })

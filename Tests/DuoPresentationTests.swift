@@ -3,6 +3,24 @@ import XCTest
 
 @MainActor
 final class DuoPresentationTests: XCTestCase {
+    func testPhysicalDemoReattachesAtCurrentTurnAndWrapsOnOneClock() throws {
+        let playback = DuoDemoPlayback(elapsed: 4)
+        let home = DuoDemoReader(playback: playback, reader: .home)
+        let cover = DuoDemoReader(playback: playback, reader: .partner)
+        XCTAssertTrue(home.playback === cover.playback)
+        let question = try XCTUnwrap(cover.playback.frame.turns.last)
+        XCTAssertEqual(cover.playback.frame.lines(question, for: .partner).primary, DuoScript.turns[0].translation)
+        playback.nextTurn()
+        let reattached = DuoDemoReader(playback: playback, reader: .partner)
+        let reply = try XCTUnwrap(reattached.playback.frame.turns.last)
+        XCTAssertEqual(reply.id, home.playback.frame.turns.last?.id)
+        XCTAssertEqual(home.playback.frame.lines(reply, for: .home).primary, DuoScript.turns[1].translation)
+        XCTAssertEqual(reattached.playback.frame.lines(reply, for: .partner).primary, DuoScript.turns[1].original)
+        for _ in 1..<DuoScript.turns.count { playback.nextTurn() }
+        XCTAssertEqual(home.playback.frame.turns.last?.id, question.id)
+        XCTAssertEqual(reattached.playback.frame.turns.count, 1)
+    }
+
     func testBothReadersShareIDsAndAlwaysReadTheirLanguageFirst() {
         for index in DuoScript.turns.indices {
             let frame = DuoScript.frame(at: Double(index) * 7 + 4)
@@ -42,6 +60,7 @@ final class DuoPresentationTests: XCTestCase {
             let frame = DuoFrame(model: model, sharingFrom: model.messages.count)
             _ = DuoTabletop(frame: frame).body
             _ = DuoStage(frame: frame, design: .captions).body
+            _ = DuoMagnifier(model: model, sharingFrom: model.messages.count, openOwnerSettings: {}).body
             XCTAssertTrue(frame.turns.isEmpty)
         }
         XCTAssertEqual(model.serviceStartCount, starts)

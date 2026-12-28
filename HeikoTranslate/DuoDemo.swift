@@ -28,23 +28,88 @@ enum DuoScript {
     }
 }
 
+/// Independent SwiftUI scenes observe this one clock. Only the owner advances it.
+@Observable
+final class DuoDemoPlayback {
+    var elapsed: TimeInterval
+    var frame: DuoFrame { DuoScript.frame(at: elapsed) }
+
+    init(elapsed: TimeInterval = 0) { self.elapsed = elapsed }
+
+    func nextTurn() {
+        elapsed = (floor(elapsed / DuoScript.secondsPerTurn) + 1) * DuoScript.secondsPerTurn + 3.1
+    }
+}
+
+struct DuoDemoReader: View {
+    let playback: DuoDemoPlayback
+    let reader: DuoReader
+
+    var body: some View {
+        let frame = playback.frame
+        DuoReaderView(frame: frame, reader: reader, design: .captions, isDemo: true)
+            .foregroundStyle(.white)
+            .background(Palette.backgroundTop.ignoresSafeArea())
+            .preferredColorScheme(.dark)
+            #if DEBUG
+            .onChange(of: frame.turns.count, initial: true) { _, count in
+                // Hardware smoke test only. No transcript, camera or device data.
+                guard ProcessInfo.processInfo.arguments.contains("-DuoPanelCheck") else { return }
+                let name = reader == .home ? "duo-inner" : "duo-cover"
+                try? Data(String(count).utf8).write(to: URL.cachesDirectory.appending(path: name),
+                                                   options: .atomic)
+            }
+            #endif
+    }
+}
+
 struct DuoDemo: View {
     var onClose: (() -> Void)?
     @State private var design: DuoDesign
-    @State private var elapsed: TimeInterval
+    @State private var playback: DuoDemoPlayback
+    @State private var onDevice: Bool
     @State private var playing: Bool
     @State private var presenting = ProcessInfo.processInfo.arguments.contains("-DuoPortfolio")
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.scenePhase) private var phase
 
-    init(design: DuoDesign = .captions, stillAt: Double? = nil, onClose: (() -> Void)? = nil) {
+    init(design: DuoDesign = .captions, stillAt: Double? = nil, onDevice: Bool = false, onClose: (() -> Void)? = nil) {
         self.onClose = onClose
         _design = State(initialValue: design)
-        _elapsed = State(initialValue: stillAt ?? 0)
+        _playback = State(initialValue: DuoDemoPlayback(elapsed: stillAt ?? 0))
+        _onDevice = State(initialValue: onDevice)
         _playing = State(initialValue: stillAt == nil)
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if onDevice {
+                DuoCaptureInterface(lang: .de, partner: DuoDemoReader(playback: playback, reader: .partner))
+                DuoDemoReader(playback: playback, reader: .home)
+            } else {
+                gallery
+            }
+            if !presenting || onDevice { controls }
+        }
+        .tint(.white)
+        .foregroundStyle(.white)
+        .background((onDevice ? Color.black : Color(white: 0.075)).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .task(id: playing && phase == .active) {
+            guard playing, phase == .active else { return }
+            let clock = ContinuousClock()
+            var last = clock.now
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                let now = clock.now
+                let delta = last.duration(to: now).components
+                playback.elapsed += Double(delta.seconds) + Double(delta.attoseconds) / 1e18
+                last = now
+            }
+        }
+    }
+
+    private var gallery: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("Heiko Translate Duo").font(widthClass == .regular ? .title2.weight(.semibold) : .headline)
@@ -66,22 +131,8 @@ struct DuoDemo: View {
                 }
                 .pickerStyle(.segmented).frame(maxWidth: 480).padding(.horizontal, 16).padding(.vertical, 8)
             }
-            DuoStage(frame: DuoScript.frame(at: elapsed), design: design)
-            if !presenting {
-                HStack(spacing: 18) {
-                    Button { playing.toggle() } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
-                        .accessibilityLabel(playing ? "Pause" : "Abspielen")
-                    Button {
-                        elapsed = (floor(elapsed / DuoScript.secondsPerTurn) + 1) * DuoScript.secondsPerTurn + 3.1
-                    } label: { Image(systemName: "forward.end.fill") }
-                        .accessibilityLabel("Nächster Satz")
-                }
-                .buttonStyle(.bordered).padding(8)
-            }
+            DuoStage(frame: playback.frame, design: design)
         }
-        .tint(.white)
-        .foregroundStyle(.white)
-        .background(Color(white: 0.075).ignoresSafeArea()).preferredColorScheme(.dark)
         #if DEBUG
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-DuoWideCanvas"),
@@ -90,18 +141,34 @@ struct DuoDemo: View {
             }
         }
         #endif
-        .task(id: playing && phase == .active) {
-            guard playing, phase == .active else { return }
-            let clock = ContinuousClock()
-            var last = clock.now
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                let now = clock.now
-                let delta = last.duration(to: now).components
-                elapsed += Double(delta.seconds) + Double(delta.attoseconds) / 1e18
-                last = now
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            #if compiler(>=6.4) && !DUO_SDK_27_0
+            if #available(iOS 27.1, *) {
+                Button {
+                    onDevice.toggle()
+                } label: {
+                    Label(onDevice ? "Kamera aus" : "Beide Displays mit Kamera",
+                          systemImage: onDevice ? "video.slash" : "video")
+                        .font(.subheadline.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 34)
+                }
+                .accessibilityIdentifier("duo.cameraDemo")
             }
+            #endif
+            Button { playing.toggle() } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill").frame(minWidth: 24, minHeight: 34)
+            }
+            .accessibilityLabel(playing ? "Pause" : "Abspielen")
+            Button { playback.nextTurn() } label: {
+                Image(systemName: "forward.end.fill").frame(minWidth: 24, minHeight: 34)
+            }
+            .accessibilityLabel("Nächster Satz")
         }
+        .buttonStyle(.bordered).padding(8)
     }
 }
 

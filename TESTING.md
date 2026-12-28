@@ -1652,3 +1652,11 @@ Xcode 27.3 built the signed Debug app with the iOS 27.3 SDK. On a paired iPhone 
 The test used the fictional caption loop on the inner display. The cover was inactive. The test did not use the camera, microphone or a translation service. It gives no measurement of live translation latency or synchronization between physical panels. The build 97 Realtime authentication failure remains unresolved.
 
 All 352 L1 tests passed on the iPhone 17 Pro simulator with iOS 26.5 under Xcode 27.3. The first launch failed during simulator startup. Explicitly booting the simulator before repeating the test run resolved it.
+
+### Build 99 · Live captions on both physical panels
+
+The signed Debug build ran on an open iPhone Duo with iOS 27.2.1. Launching with `-DuoDeviceDemo -DuoPanelCheck` opened the visible speech magnifier and the fictional conversation. The inner reader advanced while video access was pending. After camera authorization, the cover lit and the partner reader began reporting updates. The tester confirmed the visible camera preview. LLDB found both app scenes in the foreground-active state, with a 669 × 951 point portrait window and a 678 × 466 point landscape window. The debugger detached cleanly.
+
+The optional Debug check writes only the committed fictional turn count from each reader to `Library/Caches/duo-inner` and `Library/Caches/duo-cover`. Both counts advanced through all four turns and wrapped to zero with both backlights on. A single sample can span a turn boundary because the files are read sequentially. Check multiple changes during the current run. The cover's low-level display `active` field stayed false even while its backlight was on and its app scene was active. Window state and changing counts provided independent checks. No camera frames were captured for testing. These observations establish view updates, not optical synchronization or translation latency.
+
+Xcode 27.3 passed 353/353 L1 tests and 4/4 accessibility UI tests on the iPhone 17 Pro simulator running iOS 26.5. The additional test covers reattaching a reader to the running demo and wrapping the script. Neither the microphone nor a translation API was used in the physical demo.

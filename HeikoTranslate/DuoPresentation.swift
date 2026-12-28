@@ -84,10 +84,15 @@ struct DuoReaderView: View {
     let reader: DuoReader
     let design: DuoDesign
     var openOwnerSettings: (() -> Void)? = nil
+    var isDemo = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var lang: TurnLogic.Lang { frame.language(reader) }
     private var other: TurnLogic.Lang { reader == .home ? frame.partner : frame.home }
     private var status: String {
+        if isDemo {
+            if !frame.hearing { return "Demo" }
+            return frame.draftFromHome == true ? "Demo · DE" : "Demo · EN"
+        }
         if reader == .partner, let notice = frame.partnerNotice { return notice }
         if !frame.listening { return UIStrings.of(lang).micPaused }
         if frame.hearing { return UIStrings.of(lang).hearing }
@@ -154,7 +159,7 @@ struct DuoReaderView: View {
     }
 
     private var listeningStatus: some View {
-        Label(status, systemImage: frame.hearing ? "waveform" : (frame.listening ? "mic" : "mic.slash"))
+        Label(status, systemImage: isDemo ? "captions.bubble" : (frame.hearing ? "waveform" : (frame.listening ? "mic" : "mic.slash")))
             .font(.footnote.weight(.medium))
             .foregroundStyle(frame.listening ? Color.secondary : Palette.muted)
             .fixedSize(horizontal: false, vertical: true)

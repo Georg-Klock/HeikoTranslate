@@ -74,6 +74,21 @@ struct DuoMagnifier: View {
     @ObservedObject var model: ConversationViewModel
     let sharingFrom: Int
     let openOwnerSettings: () -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            DuoCaptureInterface(lang: model.homeLang,
+                                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom))
+            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom),
+                          reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+        }
+    }
+}
+
+/// The only owner of the rear camera. The accessory gets a reader, never a
+/// capture session. A fictional reader and a live reader use the same path.
+struct DuoCaptureInterface<Partner: View>: View {
+    let lang: TurnLogic.Lang
+    let partner: Partner
     @Environment(\.scenePhase) private var phase
     @State private var camera = MagnifierCamera()
     @State private var device: AVCaptureDevice?
@@ -81,41 +96,40 @@ struct DuoMagnifier: View {
     @State private var enlarged = false
     @State private var accessoryAvailable = false
     @State private var shareCaptions = true
-    private var lang: TurnLogic.Lang { model.homeLang }
 
     var body: some View {
-        VStack(spacing: 0) {
-            captureInterface
-            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom), reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.wasInterruptedNotification, object: camera.session)) { _ in
-            unavailable = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.didStartRunningNotification, object: camera.session)) { _ in
-            unavailable = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification, object: camera.session)) { _ in
-            unavailable = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.interruptionEndedNotification, object: camera.session)) { _ in
-            unavailable = !camera.session.isRunning
-        }
-        .task(id: phase) {
-            guard phase == .active else {
+        captureInterface
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.wasInterruptedNotification, object: camera.session)) { _ in
+                unavailable = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.didStartRunningNotification, object: camera.session)) { _ in
+                unavailable = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification, object: camera.session)) { _ in
+                unavailable = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.interruptionEndedNotification, object: camera.session)) { _ in
+                unavailable = !camera.session.isRunning
+            }
+            .task(id: phase) {
+                guard phase == .active else {
+                    device = nil
+                    camera.stop()
+                    return
+                }
+                guard await AVCaptureDevice.requestAccess(for: .video), !Task.isCancelled else {
+                    if !Task.isCancelled { unavailable = true }
+                    return
+                }
+                let activeCamera = await camera.start()
+                guard !Task.isCancelled else { return }
+                device = activeCamera
+                unavailable = activeCamera == nil
+            }
+            .onDisappear {
                 device = nil
                 camera.stop()
-                return
             }
-            guard await AVCaptureDevice.requestAccess(for: .video), !Task.isCancelled else {
-                if !Task.isCancelled { unavailable = true }
-                return
-            }
-            let activeCamera = await camera.start()
-            guard !Task.isCancelled else { return }
-            device = activeCamera
-            unavailable = activeCamera == nil
-        }
-        .onDisappear { camera.stop() }
     }
 
     @ViewBuilder private var captureInterface: some View {
@@ -125,7 +139,7 @@ struct DuoMagnifier: View {
         if #available(iOS 27.1, *) {
             preview.sceneAccessory {
                 CameraCaptureAccessory(isEnabled: $shareCaptions) {
-                    DuoPartnerDisplay(model: model, sharingFrom: sharingFrom)
+                    partner
                 }
                 .onAvailabilityChange { available in accessoryAvailable = available }
             }
@@ -137,9 +151,12 @@ struct DuoMagnifier: View {
 
     private var preview: some View {
         ZStack {
-            MagnifierPreview(session: camera.session, camera: device)
-                .scaleEffect(enlarged ? 1.8 : 1)
-                .clipped().accessibilityHidden(true)
+            Color.black
+            if phase == .active {
+                MagnifierPreview(session: camera.session, camera: device)
+                    .scaleEffect(enlarged ? 1.8 : 1)
+                    .clipped().accessibilityHidden(true)
+            }
             if unavailable {
                 Text(lang.duoText("Kamera nicht verfügbar", "Camera unavailable", "Cámara no disponible", "카메라를 사용할 수 없습니다"))
                     .padding().background(.black)
