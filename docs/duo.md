@@ -10,11 +10,11 @@ Apple provides an inner app scene and a system-managed outer camera accessory. T
 
 Tabletop mode and the design gallery run without a camera. The separate **Sprechlupe mit Kamera** mode is a visible rear-camera magnifier for reading lips and gestures across the table. The user selects it in the Duo menu. A local preview layer receives the video. A zoom control enlarges it. The capture session has one video input, no audio input and no image or movie outputs. It leaves audio-session configuration to the interpreter. Leaving the view or losing active scene status stops capture. No camera image is saved, logged, processed by a translation vendor or transmitted.
 
-In the iOS 27.1 SDK path SwiftUI registers the partner caption view on that visible capture interface, observes accessory availability and offers a switch when eligible. The installed SDK compiles the local magnifier and single-screen fallback. The newer conditional scene-accessory code still requires compilation on the 27.1+ SDK and testing on Duo hardware.
+With the iOS 27.1 or later SDK, SwiftUI registers the partner caption view on that visible capture interface, observes accessory availability and offers a switch when eligible. Build 98 compiled with the iOS 27.3 SDK. The signed Debug binary references `CameraCaptureAccessory`. Runtime eligibility and partner captions on the physical cover still need a user-initiated magnifier test.
 
 Closed use has one system-selected main screen. Open, partially open and tabletop poses can change the scene geometry. The hinge API on newer SDKs describes geometry and angle. It does not authorize an accessory. Layout follows available bounds. The user chooses face-to-face seating explicitly. Rotation, the active panel, lock/unlock and authentication must be tested on a Duo. The camera-accessory reference provides no app-controlled unlock or orientation override. [Apple display and hinge talk](https://developer.apple.com/videos/play/tech-talks/111464/) · [Duo design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)
 
-The development host has Xcode 26.6 (17F113), the iOS 26.5 SDK and macOS 26.5.2. The installed SwiftUI interface lacks CameraCaptureAccessory. Xcode 27.1 supplies the iOS 27.1 SDK and requires macOS 26.6 or later. A side-by-side installation on a compatible host can use a per-command DEVELOPER_DIR. The current toolchain remains selected. Simulator can check content but Apple requires hardware for camera capture. [Xcode requirements](https://developer.apple.com/xcode/system-requirements)
+Xcode 26.6 and its iOS 26.5 SDK build the local magnifier and single-screen fallback. For Duo hardware, build 98 used Xcode 27.3 (27C47) on macOS 27.3.1. A per-command `DEVELOPER_DIR` selected that installation while preserving Xcode 26.6 as the system default. Simulator can check content but Apple requires hardware for camera capture. [Xcode requirements](https://developer.apple.com/xcode/system-requirements)
 
 ## Using the prototype
 
@@ -46,4 +46,6 @@ Selecting a sharing mode records the current message count. Only subsequent comm
 
 ## Verification
 
-The separate application identifier allows this prototype to coexist with the original app. Build 96 installed alongside the original app and launched through its normal entry point on an iPhone 14 Pro running iOS 27.2.1. Full physical two-person interpreting, magnifier permission and rotation, audio routes, sustained thermals and energy, as well as native Duo folds, lock/unlock, accessory availability and optical display synchronization require device verification. See [the test record](../TESTING.md#duo-prototype).
+The separate application identifier allows this prototype to coexist with the original app. Build 96 launched normally on an iPhone 14 Pro. Build 98 installed and launched the fictional Live captions demo on a physical iPhone Duo running iOS 27.2.1. Developer tools reported the inner display active and the cover inactive. Both perspectives in the demo share one screen.
+
+Physical two-person interpreting, magnifier permission and rotation, audio routes, sustained thermals and energy, folds, lock/unlock, accessory availability and optical display synchronization still require device verification. See [the test record](../TESTING.md#duo-prototype).

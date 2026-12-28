@@ -1644,3 +1644,11 @@ Tools/duo-device-replay.py --device "<paired iPhone>"
 The runner renders the card-payment question and receipt reply to synthetic WAV files, copies them to the app container and launches the replay on the phone. The iPhone waits for the real service handshake and feeds PCM into the production converter. Its audio session is playback-only and muted. The second fixture waits for the first commit. A matching run ID, one service start, two ordered turns and the payment and receipt concepts in both readers are required for success. Return audio, acoustic echo cancellation and physical display timing require separate verification.
 
 Build 97 passed 352/352 L1 tests and all four accessibility UI tests on each of the iPhone SE (iOS 18.5) and iPhone 17 Pro (iOS 26.5) simulators. Coverage includes the new landing presentation, exclusion of pre-existing owner history, large text, rotation, settings and the return to single-reader mode. The signed Debug device build and unsigned Release build both compiled.
+
+### Build 98 · Physical iPhone Duo debugging
+
+Xcode 27.3 built the signed Debug app with the iOS 27.3 SDK. On a paired iPhone Duo running iOS 27.2.1, the installed app launched with `-DuoDemo`. LLDB attached to the running app, resumed from the initial pause and stopped in `DuoScript.frame(at:)` at `DuoDemo.swift:17`. A second attachment to the same process reproduced the breakpoint. After inspecting the Swift stack and detaching, the same app process was still running.
+
+The test used the fictional caption loop on the inner display. The cover was inactive. The test did not use the camera, microphone or a translation service. It gives no measurement of live translation latency or synchronization between physical panels. The build 97 Realtime authentication failure remains unresolved.
+
+All 352 L1 tests passed on the iPhone 17 Pro simulator with iOS 26.5 under Xcode 27.3. The first launch failed during simulator startup. Explicitly booting the simulator before repeating the test run resolved it.
