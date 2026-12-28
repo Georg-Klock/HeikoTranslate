@@ -643,7 +643,7 @@ read off the transcript, two wire dialects and the switch on the sheet
 | L1.137b | A translation token labelled outside the pair | Dropped | **R2** |
 | L1.137c | A backend-labelled audio chunk at the hub | Straight to its side, no hub vote | **R2** |
 | L1.138 | A same-language code 1s after a turn ends, on Gemini and on Soniox | Gemini drops it (straggler, `staleCodeGrace`); Soniox counts it and settles | **R4 / #177-era rule scoped** |
-| L1.139 | A phone with an engine stored before the default changed; then a new choice | Moved to Soniox once; the later choice sticks | **default 2026-09-24** |
+| L1.139 | A phone with an engine stored before the default changed; then a new choice | Moved to OpenAI Realtime once on Duo; the later choice sticks | **Duo engine default** |
 | L1.133 | Engine changed twice while listening, then the sheet closed | Persisted at once, one restart on dismiss, survives a relaunch | **#146** |
 | L1.133b | Engine changed and changed back; an unknown stored engine | No restart; falls back to the default | **#146** |
 
@@ -1630,3 +1630,17 @@ Live L2 used one synthetic English request on Soniox and Gemini. Both returned G
 For the short English replay, the harness's speaker-stop release and commit timestamps were 4.1 and 5.2 seconds on Soniox, and 4.7 and 6.6 seconds on Gemini. These yield 1.1 and 1.9 seconds from detected release to commit respectively (one sample per engine, timing rounded to tenths). These are Mac replay observations; setup, physical microphone, visible pixels and acoustic playback need separate measurement. The gallery recording showed both reader regions changing on the same captured source frame for all four scripted commits. It measures a single simulator compositor, not skew between two physical panels.
 
 The ordinary iPhone install and device limitations are recorded in [the Duo notes](docs/duo.md). Instruments Power Profiler timed out attaching to the phone and returned no usable trace. Energy, thermal behavior and live on-device end-to-end latency have no measurement in this run.
+
+### Build 97 · OpenAI Realtime device replay
+
+On the iPhone 14 Pro (iOS 27.2.1), the signed Debug build started its regular interpreter once under the replay launcher. OpenAI returned `expired_secret_key` before session setup completed. Neither utterance entered a connected session. There were zero committed turns. German→English, English→German, and device translation latency remain unverified. The app was subsequently launched normally. The Mac L2 probe and L3 suite also encountered the expired credential (L3 reported 13 assertions passed, 21 failed). Audio-free assertions can pass even when authentication fails.
+
+To repeat, use a current Realtime-enabled `OPENAI_API_KEY` in the local gitignored plist, rebuild and install the Debug Duo target, then run:
+
+```sh
+Tools/duo-device-replay.py --device "<paired iPhone>"
+```
+
+The runner renders the card-payment question and receipt reply to synthetic WAV files, copies them to the app container and launches the replay on the phone. The iPhone waits for the real service handshake and feeds PCM into the production converter. Its audio session is playback-only and muted. The second fixture waits for the first commit. A matching run ID, one service start, two ordered turns and the payment and receipt concepts in both readers are required for success. Return audio, acoustic echo cancellation and physical display timing require separate verification.
+
+Build 97 passed 352/352 L1 tests and all four accessibility UI tests on each of the iPhone SE (iOS 18.5) and iPhone 17 Pro (iOS 26.5) simulators. Coverage includes the new landing presentation, exclusion of pre-existing owner history, large text, rotation, settings and the return to single-reader mode. The signed Debug device build and unsigned Release build both compiled.

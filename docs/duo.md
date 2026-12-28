@@ -18,7 +18,7 @@ The development host has Xcode 26.6 (17F113), the iOS 26.5 SDK and macOS 26.5.2.
 
 ## Using the prototype
 
-Open the language pill, then **Duo**. **Tischmodus** places the partner at the far end of an ordinary phone and rotates that reader by half a turn. Heiko controls interpretation with one microphone button. Returning to the original view keeps the same model. **Sprechlupe mit Kamera** opens the camera aid and owner captions. **Demo ansehen** opens a fictional, looping German–English conversation with a design picker, pause, next utterance and presentation controls. Demo is available when interpretation is stopped.
+Launch the app to enter Live captions. The language pill opens settings and its **Duo** menu. **Tischmodus** places the partner at the far end of an ordinary phone and rotates that reader by half a turn. Heiko controls interpretation with one microphone button. Returning to the original view keeps the same model. **Sprechlupe mit Kamera** opens the camera aid and owner captions. **Demo ansehen** opens a fictional, looping German–English conversation with a design picker, pause, next utterance and presentation controls. Demo is available when interpretation is stopped.
 
 The preferred open posture has a horizontal hinge. Heiko reads the large inner panel in broad portrait. The partner reads the cover in landscape. The gallery preserves the rectangular screen proportions and physical width relationship from Apple's resolution and PPI figures. Its dimensions are a design reference. Live layouts take their size and safe areas from the actual scene. [Apple technical specifications](https://support.apple.com/en-us/148588)
 

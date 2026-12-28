@@ -116,13 +116,13 @@ This file is **setup only**. The other documents each own one thing:
    brew install xcodegen
    ```
 
-2. **Add your Gemini API key:**
+2. **Configure OpenAI Realtime.** On a fresh checkout, create the local secrets file.
    ```
    cp HeikoTranslate/Resources/Secrets.plist.example HeikoTranslate/Resources/Secrets.plist
    ```
-   Then edit `Secrets.plist` and paste in a real key from
-   [aistudio.google.com](https://aistudio.google.com/apikey). This file is
-   gitignored — it will never get committed.
+   Set `OPENAI_API_KEY` in the gitignored plist to a current Realtime-enabled
+   project key. For an existing installation, edit the existing plist to retain
+   its other credentials. Each alternative provider uses its own key.
 
 3. **Generate and open the project:**
    ```
@@ -184,4 +184,4 @@ design/                          Icon sources and design iterations
 
 ## iPhone Duo prototype
 
-Open the language pill and choose Duo for tabletop interpretation, a camera speech magnifier or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).
+The app starts in tabletop Live captions. Open the language pill and choose Duo for the camera speech magnifier or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).
