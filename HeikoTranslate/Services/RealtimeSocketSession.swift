@@ -188,12 +188,19 @@ final class RealtimeSocketSession: NSObject, LiveTranslationSocket {
     func handleServerMessageForTesting(_ text: String) { handleServerMessage(text) }
     #endif
 
+    // Providers can echo part of an invalid token. Keep the error code but
+    // never put echoed credentials into shareable session diagnostics.
+    private func safeDiagnostic(_ text: String) -> String {
+        let value = apiKey.isEmpty ? text : text.replacingOccurrences(of: apiKey, with: "[redacted]")
+        return value.replacingOccurrences(of: #"\bsk-[^\s"']+"#, with: "[redacted]", options: .regularExpression)
+    }
+
     private func handleServerMessage(_ text: String) {
         guard let data = text.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = object["type"] as? String
         else {
-            onEvent(.raw(text))
+            onEvent(.raw(safeDiagnostic(text)))
             return
         }
         if dialect.isSetupAcknowledgement(type) {
@@ -216,7 +223,8 @@ final class RealtimeSocketSession: NSObject, LiveTranslationSocket {
                 onEvent(event)
             case .send(let json):
                 send(json: json)
-            case .serverError(let message):
+            case .serverError(let detail):
+                let message = safeDiagnostic(detail)
                 if withState({ isReady }) {
                     diag("session", "[\(dialect.label)] server error (session continues): \(message)")
                     onEvent(.debug("server error: \(message)"))
@@ -245,7 +253,7 @@ extension RealtimeSocketSession: URLSessionWebSocketDelegate {
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
                     didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
-        let reasonText = reason.flatMap { String(data: $0, encoding: .utf8) } ?? "(no reason given)"
+        let reasonText = safeDiagnostic(reason.flatMap { String(data: $0, encoding: .utf8) } ?? "(no reason given)")
         withState {
             lifecycle.isClosing = true
             lifecycle.closeReason = reasonText

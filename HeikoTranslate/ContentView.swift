@@ -202,6 +202,12 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.28), value: viewModel.homeLang)
         .task {
             #if DEBUG
+            // A hardware handoff opens both readers with the microphone off.
+            if ProcessInfo.processInfo.arguments.contains("-DuoLive") {
+                sharingBoundary = viewModel.messages.count
+                mode = .cameraCaptions
+                return
+            }
             // Opens the settings sheet on launch so a visual pass across all
             // six languages is scriptable — the sheet otherwise needs a real
             // tap, which is the one thing a headless capture cannot do.

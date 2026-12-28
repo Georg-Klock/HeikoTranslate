@@ -46,6 +46,14 @@ The original and Duo owner views share HeikoFlagPill and HeikoMicFace, including
 
 ## Shared state and privacy
 
+### Personal OpenAI credentials
+
+The iOS Debug build offers **Duo → OpenAI-Schlüssel** while interpreting is stopped. Key entry is confined to the owner screen. Before saving, an ephemeral WebSocket uses the interpreter's actual configuration and waits for `session.updated`. It sends no speech and closes after verification. A failed check leaves any existing Keychain entry intact. Both OpenAI engines look up the device entry when opening a connection. With no entry, the previous local plist lookup remains available. Removing a device entry does not revoke a key at OpenAI.
+
+The item uses `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` without synchronization. This is a personal prototype workflow. A distributed app should use a backend with short-lived client credentials. See [OpenAI key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). The setup and test launch paths are excluded from Release.
+
+### Reader isolation
+
 ContentView owns the sole ConversationViewModel. The service submits a completed utterance through acceptUtterance. A DuoFrame borrows the shared messages by identity, carries the current provisional transcript and direction, and exposes localized status. Both readers project the same source/translation pair in the appropriate order. Turn arbitration, socket cardinality, audio capture, AEC, playback and reconnection stay in the existing pipeline. The gallery drives the same reader code from a separate clock and fictional data.
 
 Selecting a sharing mode records the current message count. Only subsequent commits and the current draft can reach shared readers. Manual stop advances that boundary. The owner can still return to the original history. Display appearance, rotation, accessory enablement and reattachment perform no session or microphone operations. The partner view accepts presentation values and has no navigation into owner settings or logs. Camera permission, capture interruptions and display availability are independent of microphone ownership.

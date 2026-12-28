@@ -402,6 +402,9 @@ struct LanguageSettingsSheet: View {
     var openTabletop: () -> Void = {}
     var openCameraCaptions: () -> Void = {}
     var openDemo: () -> Void = {}
+    #if DEBUG
+    @State private var keySetup = false
+    #endif
     @Environment(\.dismiss) private var dismiss
     @AppStorage(TextSize.key) private var textSizeStep = TextSize.defaultStep
 
@@ -425,6 +428,10 @@ struct LanguageSettingsSheet: View {
             VStack(spacing: 0) {
                 HStack {
                     Menu {
+                        #if DEBUG
+                        Button(DuoOpenAISetup.title(viewModel.homeLang)) { keySetup = true }
+                            .disabled(viewModel.isListening || viewModel.isLaunching || viewModel.resumeWhenActive)
+                        #endif
                         Button(viewModel.homeLang.duoText("Tischmodus", "Tabletop", "Sobremesa", "탁상 모드"), action: openTabletop)
                         Button(viewModel.homeLang.duoText("Beide Displays mit Kamera", "Both displays with camera", "Ambas pantallas con cámara", "카메라로 두 화면 사용"), action: openCameraCaptions)
                         Button(viewModel.homeLang.duoText("Demo ansehen", "Watch demo", "Ver demo", "데모 보기"), action: openDemo)
@@ -511,6 +518,9 @@ struct LanguageSettingsSheet: View {
         // nothing at the bottom. The stroke is the part that was missing; it
         // is what separates the sheet from the screen behind it on a design
         // this dark, and an opaque fill cannot stand in for it.
+        #if DEBUG
+        .sheet(isPresented: $keySetup) { DuoOpenAISetup(lang: viewModel.homeLang) }
+        #endif
         .presentationCornerRadius(38)
         // SPIKE — this glass used to be a `.presentationBackground`, and that
         // is the ONE modifier that silently disables the zoom morph: it

@@ -29,7 +29,7 @@ struct HeikoTranslateApp: App {
             Group {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-DuoRealtimeReplay") {
-                    DuoRealtimeReplay()
+                    DuoReplayLauncher()
                 } else if ProcessInfo.processInfo.arguments.contains("-DuoDeviceDemo") {
                     DuoDemo(onDevice: true)
                 } else if ProcessInfo.processInfo.arguments.contains("-DuoDemo") {

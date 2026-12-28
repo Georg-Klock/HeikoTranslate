@@ -120,9 +120,13 @@ This file is **setup only**. The other documents each own one thing:
    ```
    cp HeikoTranslate/Resources/Secrets.plist.example HeikoTranslate/Resources/Secrets.plist
    ```
-   Set `OPENAI_API_KEY` in the gitignored plist to a current Realtime-enabled
-   project key. For an existing installation, edit the existing plist to retain
-   its other credentials. Each alternative provider uses its own key.
+   For a personal Duo Debug build, leave the OpenAI entry at its placeholder.
+   After installation, open the flags, then **Duo → OpenAI-Schlüssel**. Paste a
+   dedicated [project key](https://platform.openai.com/api-keys) on the iPhone
+   and tap **Prüfen und sichern**. The app verifies the Realtime configuration
+   before saving the key in this device's Keychain. Rotate or remove the key
+   from the same menu while interpreting is stopped. The Mac probes and
+   alternative engines still use their own local configuration.
 
 3. **Generate and open the project:**
    ```
@@ -185,5 +189,7 @@ design/                          Icon sources and design iterations
 ## iPhone Duo prototype
 
 The app starts in tabletop Live captions. Open the language pill and choose Duo for the two-screen reader or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).
+
+For live German–English interpretation, select OpenAI Realtime and choose **Duo → Beide Displays mit Kamera**. The single microphone button starts and stops the conversation. The camera adjusts caption contrast without showing video.
 
 For the fictional conversation on a physical Duo, unfold the phone and choose **Duo → Demo ansehen → Beide Displays mit Kamera**. Allow camera access for automatic caption contrast. Neither display shows a video feed. German stays on the inner screen. iOS presents English on the cover when eligible. **Kamera aus** stops capture and returns to the gallery. The demo uses no microphone or translation service.

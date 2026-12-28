@@ -1,6 +1,16 @@
 import XCTest
 
 final class DuoReaderUITests: XCTestCase {
+    func testKeyEntryIsPrivateAndCannotStartFromAnEmptyField() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoRealtimeReplay", "-DuoRequireKey", "-DuoBothDisplays"]
+        app.launch()
+        XCTAssertTrue(app.secureTextFields["duo.key"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["duo.saveKey"].isEnabled)
+        XCTAssertFalse(app.otherElements["duo.partner"].exists)
+        XCTAssertFalse(app.buttons["duo.cameraOff"].exists)
+    }
+
     func testBothReadersSurviveRotationAndLargeType() {
         let app = XCUIApplication()
         app.launchArguments = ["-DuoDemo", "-DuoStill", "11",

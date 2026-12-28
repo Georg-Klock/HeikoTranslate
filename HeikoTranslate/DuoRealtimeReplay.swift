@@ -30,17 +30,41 @@ final class DuoReplayAudioGraph: AudioGraphControlling {
     }
 }
 
+struct DuoReplayLauncher: View {
+    @State private var needsKey = ProcessInfo.processInfo.arguments.contains("-DuoRequireKey")
+
+    var body: some View {
+        if needsKey {
+            DuoOpenAISetup(lang: .de) { needsKey = false }
+        } else {
+            DuoRealtimeReplay()
+        }
+    }
+}
+
 struct DuoRealtimeReplay: View {
     @StateObject private var model = ConversationViewModel()
     @State private var status = "Gerätetest · synthetische Sprache"
     @Environment(\.scenePhase) private var phase
     @State private var started = false
+    @State private var bothDisplays = ProcessInfo.processInfo.arguments.contains("-DuoBothDisplays")
+    @State private var innerCounts = Set<Int>()
+    @State private var coverCounts = Set<Int>()
 
     var body: some View {
         VStack {
-            DuoTabletop(frame: DuoFrame(model: model, sharingFrom: 0))
+            if bothDisplays {
+                DuoCaptureInterface(lang: .de, stop: { bothDisplays = false },
+                                    partner: DuoPartnerDisplay(model: model, sharingFrom: 0,
+                                                               reportCount: { coverCounts.insert($0) }))
+                DuoReaderView(frame: DuoFrame(model: model, sharingFrom: 0), reader: .home, design: .captions)
+                    .onChange(of: model.messages.count, initial: true) { _, count in innerCounts.insert(count) }
+            } else {
+                DuoTabletop(frame: DuoFrame(model: model, sharingFrom: 0))
+            }
             Text(status).font(.footnote)
         }
+        .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .task(id: phase) {
             guard phase == .active, !started else { return }
@@ -62,6 +86,8 @@ struct DuoRealtimeReplay: View {
         var result = "timeout"
         var completedInputs = 0
         var sawHandshake = false
+        var sentAt: [ContinuousClock.Instant] = []
+        var commitDelayMS: [Int] = []
         do {
             guard model.homeLang == .de, model.partnerLang == .en, model.engine == .openAIRealtime,
                   model.messages.isEmpty else { throw ReplayError.configuration }
@@ -87,6 +113,10 @@ struct DuoRealtimeReplay: View {
                 if model.replayCredentialExpired { result = "expired_secret_key"; break }
                 if !model.isListening || model.errorMessage != nil { result = "connection_or_start_error"; break }
                 sawHandshake = sawHandshake || model.replayHandshakeReady
+                if commitDelayMS.count < min(model.messages.count, sentAt.count) {
+                    let delay = sentAt[commitDelayMS.count].duration(to: clock.now).components
+                    commitDelayMS.append(Int(delay.seconds * 1000 + delay.attoseconds / 1_000_000_000_000_000))
+                }
                 let eligible = model.replayHandshakeReady && clock.now >= quietUntil
                     && completedInputs < files.count && model.messages.count >= completedInputs
                 if eligible {
@@ -94,6 +124,7 @@ struct DuoRealtimeReplay: View {
                     try file.read(into: pcm, frameCount: frames)
                     graph.feed(pcm)
                     if file.framePosition >= file.length {
+                        sentAt.append(clock.now)
                         completedInputs += 1
                         quietUntil = clock.now + .seconds(2)
                     }
@@ -119,6 +150,8 @@ struct DuoRealtimeReplay: View {
         let report: [String: Any] = [
             "run": UserDefaults.standard.string(forKey: "DuoReplayID") ?? "",
             "result": result, "engine": model.engine.rawValue, "handshake": sawHandshake,
+            "innerCounts": innerCounts.sorted(), "coverCounts": coverCounts.sorted(),
+            "lastInputToCommitMS": commitDelayMS,
             "completedInputs": completedInputs, "serviceStarts": model.serviceStartCount, "turns": turns
         ]
         do {

@@ -196,12 +196,15 @@ extension EnvironmentValues {
     @Entry var duoCameraActive = false
 }
 
-private struct DuoPartnerDisplay: View {
+struct DuoPartnerDisplay: View {
     @ObservedObject var model: ConversationViewModel
     let sharingFrom: Int
+    var reportCount: ((Int) -> Void)? = nil
 
     var body: some View {
-        DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom), reader: .partner, design: .captions)
+        let frame = DuoFrame(model: model, sharingFrom: sharingFrom)
+        DuoReaderView(frame: frame, reader: .partner, design: .captions)
             .foregroundStyle(.white).preferredColorScheme(.dark)
+            .onChange(of: frame.turns.count, initial: true) { _, count in reportCount?(count) }
     }
 }

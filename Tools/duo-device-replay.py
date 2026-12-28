@@ -17,7 +17,7 @@ UTTERANCES = [
 ]
 
 
-def run(device):
+def run(device, both_displays=False, setup_key=False):
     run_id = str(uuid.uuid4())
     control = ["xcrun", "devicectl", "--timeout", "25", "device"]
     container = ["--device", device, "--domain-type", "appDataContainer",
@@ -33,10 +33,12 @@ def run(device):
                                       "--destination", f"Documents/{name}"], check=True, capture_output=True)
         subprocess.run(control + ["process", "launch", "--terminate-existing", "--device", device, "--", BUNDLE,
                                   "-DuoRealtimeReplay", "-DuoReplayID", run_id,
+                                  *(["-DuoBothDisplays"] if both_displays else []),
+                                  *(["-DuoRequireKey"] if setup_key else []),
                                   "-settings.homeLang", "de", "-settings.partnerLang", "en",
                                   "-settings.engine", "openai-realtime"], check=True, capture_output=True)
         result = directory / "result.json"
-        deadline = time.monotonic() + 85
+        deadline = time.monotonic() + (900 if setup_key else 85)
         while time.monotonic() < deadline:
             time.sleep(3)
             copied = subprocess.run(control + ["copy", "from", *container, "--source",
@@ -50,6 +52,8 @@ def run(device):
             sys.exit("No matching device result. Check that the iPhone is unlocked and reachable.")
     report.pop("run")
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if both_displays and not all({1, 2} <= set(report.get(side, [])) for side in ("innerCounts", "coverCounts")):
+        return 1
     turns = report["turns"]
     if not (report["result"] == "finished" and report["engine"] == "openai-realtime"
             and report["completedInputs"] == 2 and report["handshake"] and report["serviceStarts"] == 1
@@ -65,7 +69,10 @@ def run(device):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True, help="Local devicectl device selector")
+    parser.add_argument("--both-displays", action="store_true", help="Use the on-device camera light meter and verify both readers")
+    parser.add_argument("--setup-key", action="store_true", help="Wait for private key entry on the iPhone before replay")
+    args = parser.parse_args()
     try:
-        sys.exit(run(parser.parse_args().device))
+        sys.exit(run(args.device, args.both_displays, args.setup_key))
     except subprocess.CalledProcessError:
         sys.exit("Fixture generation, device copy or launch failed. Check the installed Debug build and device.")

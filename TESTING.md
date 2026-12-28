@@ -1668,3 +1668,19 @@ The physical iPhone Duo ran the same four fictional turns with the visible light
 The first L1 run flagged the changed German menu item. The live entry now uses the same **Beide Displays mit Kamera** label as the demo because the magnifier is gone. After updating the German text inventory, all 354 L1 tests passed. Synthetic exposure tests cover dim, normal and bright conditions, threshold stability and invalid readings. The thresholds still need evaluation in different lighting environments. The test does not measure optical display latency or live interpretation.
 
 On the physical device, a one-shot breakpoint verified the light meter reached the contrast decision after checking for positive inputs and a finite exposure value. The app continued after detach. All four accessibility UI tests passed on the iPhone 17 Pro simulator with iOS 26.5, including rotation and large text.
+
+### Build 101 · Private Realtime setup and two-reader replay
+
+The previously installed OpenAI credential returned HTTP 401 with `expired_secret_key`. The personal Debug build can now validate a replacement before writing to this phone's Keychain. From a paired Mac with Xcode 27.3 selected, run the signed Debug build on an open Duo and start the check with
+
+```sh
+Tools/duo-device-replay.py --device "<paired iPhone>" --both-displays --setup-key
+```
+
+The key goes into the secure field on the phone. The setup check opens a temporary socket, sends the interpreter configuration and waits for `session.updated` without audio. Only the subsequent replay sends synthetic speech. Omit `--setup-key` to reuse a saved credential. Omit `--both-displays` for the tabletop test. Never pass a credential as an argument or attach a screenshot of the key page.
+
+The physical test requires a handshake, one service start for the conversation, two ordered inputs, the expected payment and receipt meanings in both languages and both counts observed by each SwiftUI reader. `lastInputToCommitMS` measures the time from the final submitted PCM block for each file to the first observed commit, sampled by the 20 ms replay loop. It excludes acoustic input and screen refresh. The reader counts prove view updates only.
+
+The simulator L1 suite passed 358/358, including a separate synthetic Keychain item for save, failed replacement, rotation and removal. Additional tests cover local input checks, error classification and redaction of echoed keys. The unsigned Release build compiled without the Debug setup or replay entry points.
+
+All five UI tests passed on the iPhone 17 Pro simulator with iOS 26.5. The private setup test checks that the field is secure, an empty submission is disabled and neither a partner reader nor camera controls are present while the key is entered.

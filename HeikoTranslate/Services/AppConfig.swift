@@ -42,6 +42,10 @@ enum AppConfig {
     /// runs on Gemini, and choosing the missing engine surfaces as a session
     /// error that names the missing entry ("no API key for openai/de").
     static func apiKey(for engine: TranslationEngine) -> String {
+        #if DEBUG && os(iOS)
+        if engine == .openAIRealtime || engine == .openAI,
+           let personalKey = DuoOpenAIKey.device.read() { return personalKey }
+        #endif
         if engine == .gemini { return geminiAPIKey }
         guard let url = Bundle.main.url(forResource: "Secrets", withExtension: "plist"),
               let data = try? Data(contentsOf: url),
