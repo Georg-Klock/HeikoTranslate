@@ -440,6 +440,15 @@ final class ConversationViewModel: ObservableObject {
     /// deterministically. `nil` (the shipping state) means the real thing.
     var permissionRequestForTesting: (() async -> Bool)?
     var serviceStartForTesting: (() -> Bool)?
+
+    func configureSyntheticReplay() -> DuoReplayAudioGraph {
+        permissionRequestForTesting = { true }
+        return translator.installReplayGraph()
+    }
+
+    var replayHandshakeReady: Bool { translator.replayHandshakeReady }
+    private(set) var replayCredentialExpired = false
+    func finishSyntheticReplay() { stop() }
     #endif
 
     /// Set when listening was stopped by the system (backgrounding, a phone
@@ -517,6 +526,9 @@ final class ConversationViewModel: ObservableObject {
     /// Every service error funnels here — a named method rather than
     /// closure body so the test seam drives the identical code, not a copy.
     private func handleServiceError(_ message: String) {
+        #if DEBUG
+        if message.contains("expired_secret_key") { replayCredentialExpired = true }
+        #endif
         // A server that names API_KEY_INVALID outright has already answered
         // what the probe would ask. GitHub #9.
         if KeyCheck.verdict(fromResponseBody: message) == .revoked {

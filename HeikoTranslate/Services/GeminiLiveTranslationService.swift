@@ -249,6 +249,15 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// failure — runs as deterministic L1 cases. `nil` (the shipping state)
     /// means the real engine.
     var audioGraphForTesting: (any AudioGraphControlling)?
+
+    func installReplayGraph() -> DuoReplayAudioGraph {
+        let graph = DuoReplayAudioGraph(output: realAudioGraph)
+        audioEngine.mainMixerNode.outputVolume = 0
+        audioGraphForTesting = graph
+        return graph
+    }
+
+    var replayHandshakeReady: Bool { !readySessions.isEmpty }
     #endif
     private lazy var realAudioGraph = RealAudioGraph(
         engine: audioEngine, player: playerNode, playbackFormat: playbackFormat)

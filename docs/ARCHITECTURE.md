@@ -650,3 +650,5 @@ here; take it from xAI's pricing page before running it for long.
 ## Duo readers
 
 The [Duo architecture and display feasibility](duo.md) describe the two projections over the existing conversation owner, the tabletop fallback, the optional video-only magnifier and the isolated demo clock.
+
+Duo opens in Live captions. Both readers project the same committed turn through `DuoFrame`. The default OpenAI Realtime engine connects both language proxies to one `InterpreterHub`, which sends each audio chunk once on one WebSocket. The Debug device replay replaces the input tap with paced synthetic PCM and keeps the production converter, engine, commit logic and readers. It activates a playback-only audio session with muted output.

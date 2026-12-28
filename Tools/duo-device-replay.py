@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Exercise the installed Debug Duo app with two synthetic utterances on an iPhone."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+BUNDLE = "com.klock.heikotranslate.duo"
+UTTERANCES = [
+    ("de", "Anna", "Guten Morgen. Kann ich hier mit der Karte bezahlen?"),
+    ("en", "Samantha", "Of course. Would you like a receipt?"),
+]
+
+
+def run(device):
+    run_id = str(uuid.uuid4())
+    control = ["xcrun", "devicectl", "--timeout", "25", "device"]
+    container = ["--device", device, "--domain-type", "appDataContainer",
+                 "--domain-identifier", BUNDLE]
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        for lang, voice, words in UTTERANCES:
+            name = f"duo-replay-{lang}.wav"
+            # File rendering only. The Mac never plays these utterances.
+            subprocess.run(["say", "-v", voice, "--file-format=WAVE", "--data-format=LEI16@16000",
+                            "-o", str(directory / name), words], check=True)
+            subprocess.run(control + ["copy", "to", *container, "--source", str(directory / name),
+                                      "--destination", f"Documents/{name}"], check=True, capture_output=True)
+        subprocess.run(control + ["process", "launch", "--terminate-existing", "--device", device, "--", BUNDLE,
+                                  "-DuoRealtimeReplay", "-DuoReplayID", run_id,
+                                  "-settings.homeLang", "de", "-settings.partnerLang", "en",
+                                  "-settings.engine", "openai-realtime"], check=True, capture_output=True)
+        result = directory / "result.json"
+        deadline = time.monotonic() + 85
+        while time.monotonic() < deadline:
+            time.sleep(3)
+            copied = subprocess.run(control + ["copy", "from", *container, "--source",
+                                    "Documents/duo-replay-result.json", "--destination", str(result)],
+                                    capture_output=True)
+            if copied.returncode == 0:
+                report = json.loads(result.read_text())
+                if report.get("run") == run_id:
+                    break
+        else:
+            sys.exit("No matching device result. Check that the iPhone is unlocked and reachable.")
+    report.pop("run")
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    turns = report["turns"]
+    if not (report["result"] == "finished" and report["engine"] == "openai-realtime"
+            and report["completedInputs"] == 2 and report["handshake"] and report["serviceStarts"] == 1
+            and [turn["speaker"] for turn in turns] == ["de", "en"]):
+        return 1
+    # Require the distinguishing concepts on both readers. Keep the actual wording
+    # in the report for human review, since a translation can have valid synonyms.
+    return int(not ("kart" in turns[0]["de"].lower() and "card" in turns[0]["en"].lower()
+                    and "receipt" in turns[1]["en"].lower()
+                    and any(word in turns[1]["de"].lower() for word in ("beleg", "quittung", "bon"))))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", required=True, help="Local devicectl device selector")
+    try:
+        sys.exit(run(parser.parse_args().device))
+    except subprocess.CalledProcessError:
+        sys.exit("Fixture generation, device copy or launch failed. Check the installed Debug build and device.")

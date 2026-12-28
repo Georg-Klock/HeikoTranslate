@@ -24,7 +24,7 @@ afconvert -f WAVE -d LEI16@16000 -c 1 "$TMP/s.aiff" "$TMP/s.wav"
 
 if OUT=$(./Tools/floorprobe.sh "$TMP/s.wav" "$TARGET"); then
   echo "${OUT#FLOORPROBE-OUT: }"
-  echo "==> L2 OK (${TARGET}, engine ${ENGINE:-gemini}, via the app's session factory)"
+  echo "==> L2 OK (${TARGET}, engine ${ENGINE:-app default}, via the app's session factory)"
 else
   echo "$OUT" >&2
   echo "==> L2 FAILED" >&2
