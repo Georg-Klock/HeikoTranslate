@@ -5,8 +5,8 @@ languages: German, English, Korean and Mexican Spanish. The pair is picked in
 settings and either language can take either side, so all six pairs are on
 offer; within a pair, who just spoke is worked out automatically. Built as a
 gift for Heiko. On the Duo branch, Live captions opens with German for the owner
-and English for the partner. OpenAI Realtime interprets both directions over
-one connection. The language sheet retains the engine picker.
+and English for the partner. Fresh installations default to OpenAI Realtime.
+Select Soniox in the language sheet to see translated drafts while someone speaks.
 
 Four is a deliberate limit rather than how far the work got. Direction is
 inferred rather than known, and that inference only holds up between
@@ -188,8 +188,8 @@ design/                          Icon sources and design iterations
 
 ## iPhone Duo prototype
 
-The app starts in tabletop Live captions. Open the language pill and choose Duo for the two-screen reader or the three-design gallery. The preferred posture puts the hinge horizontally. [Designs, demonstration and device limits](docs/duo.md).
+Open the Duo with the hinge horizontal. The owner reads German in broad portrait. The partner reads English on the panoramic cover. Ordinary iPhones offer tabletop captions and the original conversation view. [Designs, demonstration and device limits](docs/duo.md).
 
-For live German–English interpretation, select a configured engine and choose **Duo → Beide Displays mit Kamera**. For Soniox, set `SONIOX_API_KEY` in the local, ignored `Secrets.plist` before building and select **Soniox** in the language sheet. The phone remembers the choice. The single microphone button starts and stops the conversation. The camera adjusts caption contrast without showing video.
+For Soniox, set `SONIOX_API_KEY` in the local, ignored `Secrets.plist` before building and choose **Soniox** in the language sheet. The phone remembers the choice. On an open Duo, read the camera notice and tap the microphone once to start interpreting and request the cover. Tap again to stop. **Kamera aus** switches to tabletop without interrupting interpretation. The camera meters ambient light for caption contrast. No video appears and the app saves or sends no camera images.
 
 For the fictional conversation on a physical Duo, unfold the phone and choose **Duo → Demo ansehen → Beide Displays mit Kamera**. Allow camera access for automatic caption contrast. Neither display shows a video feed. German stays on the inner screen. iOS presents English on the cover when eligible. **Kamera aus** stops capture and returns to the gallery. The demo uses no microphone or translation service.

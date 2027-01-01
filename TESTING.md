@@ -1700,3 +1700,23 @@ On an open iPhone Duo, one Soniox service start translated the two synthetic car
 The Soniox L2 receipt probe succeeded. L3 passed 87 of 89 checks. The two failures matched the pre-existing `de_pause` split. The single-case retry again reported two releases and seven words in the first original. L1 passed 360 of 360 checks, including explicit provider selection and isolation of the replay override from stored preferences. The unsigned Release build compiled.
 
 All six simulator UI tests passed, including rejection of OpenAI key setup during a Soniox replay. After the physical test the live view opened with both backlights on and the microphone idle. The device preferences contained Soniox, German and English.
+
+### Build 103 · Live captions on both physical displays
+
+On an unfolded Duo running iOS 27.2.1, the build 102 replay command exercised the automatic cover policy, production readers and live Soniox using synthetic German and English audio. The runner substituted the start gesture and injected PCM on the phone. Both panels were on. One service start yielded two correct turns. Both readers reported 0, 1 and 2 committed messages.
+
+| Measurement in this run | German input | English reply |
+| --- | ---: | ---: |
+| Draft changes on the inner reader | 16 | 2 |
+| Draft changes on the cover | 2 | 10 |
+| First translated draft before commit | 5,557 ms | 4,610 ms |
+| Final input block to observed commit | 3,417 ms | 3,416 ms |
+| Absolute difference between reader commit callbacks, rounded to milliseconds | 0 ms | 0 ms |
+
+A second run passed with the same draft counts, two correct directions, one service start and both backlights on. Its translated drafts preceded commit by 5,578 and 4,617 ms. Final-input-to-commit times were 3,419 and 3,441 ms, with both reader callback differences again rounding to zero.
+
+The lead times measure how much earlier a provisional translation appeared than the final text. They are not onset latency. The callbacks measure SwiftUI updates. Neither physical screen refresh timing nor optical synchronization was measured. The replay excluded live microphone capture, acoustic echo and audible playback. Folding mid-sentence, calls during dual display use, sustained heat and energy consumption still need real-world trials.
+
+All 366 L1 tests passed on the Duo, including native renders at 669 × 951 and 678 × 466 points, accessibility text, turn replacement and sharing policy. The four source checks now read the same public Swift files from the test bundle on hardware. The 14 local script checks and unsigned Release build passed. The Soniox L2 probe succeeded. L3 passed 87/89. The known `de_pause` case again produced two releases and a seven-word first original. One retry reproduced both failures. The Mac simulator service stalled before testing. No other simulator session was restarted. On hardware, the separate XCUITest runner timed out while enabling UI automation before any UI test ran. Rotation via XCUITest, the tap sequence and VoiceOver navigation remain unverified on this build.
+
+After testing, the live interpreter launched with the microphone off. Both physical backlights were on and the saved choices were Soniox, German for the owner and English for the partner. The [demo loop](docs/duo/heiko-duo-loop.mp4) uses only scripted SwiftUI gallery frames and contains no live screen or camera recording.
