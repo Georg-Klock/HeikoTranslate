@@ -38,6 +38,7 @@ final class GermanUITests: XCTestCase {
         // same thing without a word of German-as-instructions.
         "Fertig",
         "Tischmodus",
+        "Die Kamera misst das Licht für den Kontrast des Außendisplays. Bilder werden weder gespeichert noch gesendet. Unter Duo → Tischmodus bleibt die Kamera aus.",
         "Beide Displays mit Kamera",             // Same opt-in as the physical demo
         "Demo ansehen",
         "Nutzung",
@@ -81,8 +82,6 @@ final class GermanUITests: XCTestCase {
         // the copy follows the micDenied pattern of saying what the tap does.
         // CANDIDATE: written 2026-08-12, Georg's on-device check pending.
         "Diese Version der App funktioniert nicht mehr. Zum Aktualisieren antippen.",
-        // Owner notice before starting live captions on an open Duo.
-        "Beim Start: Kamera für den Außenkontrast",
     ]
 
     /// Literals that reach the screen. Dynamic interpolations are skipped —

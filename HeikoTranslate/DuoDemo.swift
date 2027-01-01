@@ -88,14 +88,15 @@ struct DuoDemo: View {
     var body: some View {
         VStack(spacing: 0) {
             if onDevice {
-                DuoCaptureInterface(lang: .de, stop: { onDevice = false },
-                                    partner: DuoDemoReader(playback: playback, reader: .partner))
                 DuoDemoReader(playback: playback, reader: .home)
+                    .modifier(DuoCaptureInterface(lang: .de, stop: { onDevice = false },
+                                                   partner: DuoDemoReader(playback: playback, reader: .partner)))
             } else {
                 gallery
             }
             if !presenting || onDevice { controls }
         }
+        .duoOwnerAtTop(onDevice)
         .tint(.white)
         .foregroundStyle(.white)
         .background((onDevice ? Color.black : Color(white: 0.075)).ignoresSafeArea())
@@ -163,6 +164,12 @@ struct DuoDemo: View {
                 .accessibilityIdentifier("duo.cameraDemo")
             }
             #endif
+            if onDevice {
+                Button { onDevice = false } label: {
+                    Image(systemName: "xmark").frame(minWidth: 24, minHeight: 34)
+                }
+                .accessibilityLabel("Zurück zur Vorschau")
+            }
             Button { playing.toggle() } label: {
                 Image(systemName: playing ? "pause.fill" : "play.fill").frame(minWidth: 24, minHeight: 34)
             }

@@ -94,6 +94,7 @@ struct DuoRealtimeReplay: View {
     @State private var outer = ReaderSamples()
     @State private var cover = DuoCoverPolicy()
     @State private var autoActivated = false
+    @State private var ownerPillTop: CGFloat?
 
     var body: some View {
         VStack {
@@ -113,6 +114,8 @@ struct DuoRealtimeReplay: View {
             }
             Text(status).font(.footnote)
         }
+        .duoOwnerAtTop(bothDisplays && cover.posture == .open)
+        .environment(\.measureDuoPill, { ownerPillTop = $0.minY })
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .observeDuoPosture { cover.posture = $0 }
@@ -237,7 +240,7 @@ struct DuoRealtimeReplay: View {
             "run": UserDefaults.standard.string(forKey: "DuoReplayID") ?? "",
             "result": result, "engine": model.engine.rawValue, "handshake": sawHandshake,
             "innerCounts": inner.counts.sorted(), "coverCounts": outer.counts.sorted(),
-            "autoActivated": autoActivated,
+            "autoActivated": autoActivated, "ownerPillTop": ownerPillTop ?? -1,
             "presses": graph.holds, "releases": graph.releases, "inputOff": !graph.hasInput,
             "innerDraftUpdates": indices.map { inner.changes[$0] ?? 0 },
             "coverDraftUpdates": indices.map { outer.changes[$0] ?? 0 },

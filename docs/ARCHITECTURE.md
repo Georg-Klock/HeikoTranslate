@@ -655,7 +655,7 @@ Duo opens in Live captions. Both readers project the same committed turn through
 
 Soniox uses the same shared hub and two language proxies. The backend publishes one replaceable preview per token frame. The service combines it with finalized text for the active turn and delivers a single `ReaderDraft` to the conversation model. A reader selects its own language, keeps the last completed line while waiting and promotes the draft in place. Preview events cannot release a turn, change the committed transcript or enqueue speech.
 
-`DuoCoverPolicy` tracks the hinge independently of audio. Holding the mic on an open Duo arms automatic cover presentation. Closing the device or entering owner settings removes the accessory. Turning off the camera restores tabletop without stopping the interpreter. The partner scene observes the existing model and never starts another service.
+`DuoCoverPolicy` tracks the hinge independently of audio. Holding the mic on an open Duo arms automatic cover presentation. Closing the device or entering owner settings removes the accessory. Selecting tabletop keeps the camera off. The accessory is attached to the owner reader. Its language pill opens settings and sits at the top center of the unfolded display. The partner scene observes the existing model and never starts another service.
 
 ### Hold-to-talk input
 

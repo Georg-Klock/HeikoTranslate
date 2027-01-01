@@ -399,6 +399,7 @@ private struct TextSizeSlider: View {
 struct LanguageSettingsSheet: View {
     @ObservedObject var viewModel: ConversationViewModel
     static let duoName = "Duo"
+    var showsCoverSettings = false
     var openTabletop: () -> Void = {}
     var openCameraCaptions: () -> Void = {}
     var openDemo: () -> Void = {}
@@ -410,6 +411,15 @@ struct LanguageSettingsSheet: View {
 
     /// Everything on this sheet is written in the home language.
     private var strings: UIStrings { viewModel.strings }
+
+    private var coverExplanation: String {
+        viewModel.homeLang.duoText(
+            "Die Kamera misst das Licht für den Kontrast des Außendisplays. Bilder werden weder gespeichert noch gesendet. Unter Duo → Tischmodus bleibt die Kamera aus.",
+            "The camera measures light for cover contrast. No images are saved or sent. Choose Duo → Tabletop to keep the camera off.",
+            "La cámara mide la luz para ajustar el contraste exterior. No se guardan ni envían imágenes. Elige Duo → Sobremesa para apagarla.",
+            "카메라로 빛을 측정해 외부 화면의 대비를 조절합니다. 이미지를 저장하거나 전송하지 않습니다. 카메라를 끄려면 Duo → 탁상 모드를 선택하세요."
+        )
+    }
 
     /// The exported log, built once when the sheet appears rather than inside
     /// `body`. Writing it is a `queue.sync` plus a read of every kept run and
@@ -451,6 +461,17 @@ struct LanguageSettingsSheet: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
+
+                if showsCoverSettings {
+                    Text(coverExplanation)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 28)
+                        .padding(.top, 14)
+                        .accessibilityIdentifier("duo.coverExplanation")
+                }
 
                 // The columns sit 3/8 of the way down the gap between the
                 // Fertig button and the usage rows — not at its midpoint.

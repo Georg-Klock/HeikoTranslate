@@ -26,6 +26,7 @@ enum DuoContrast: Equatable, Sendable {
 
 extension EnvironmentValues {
     @Entry var duoContrast: DuoContrast = .standard
+    @Entry var duoLightReading: String? = nil
 }
 
 /// Only the serial queue touches the session and device. The app reads three
@@ -99,12 +100,12 @@ struct DuoCameraCaptions: View {
 
     var body: some View {
         let frame = DuoFrame(model: model, sharingFrom: sharingFrom)
-        VStack(spacing: 0) {
-            DuoReaderView(frame: frame, reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
-                .onChange(of: frame.caption(.home), initial: true) { _, caption in observe?(.home, caption) }
-            DuoCaptureInterface(lang: model.homeLang, stop: stop,
-                                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom, observe: observe))
-        }
+        DuoReaderView(frame: frame, reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+            .onChange(of: frame.caption(.home), initial: true) { _, caption in observe?(.home, caption) }
+            .modifier(DuoCaptureInterface(
+                lang: model.homeLang, stop: stop,
+                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom, observe: observe)
+            ))
     }
 }
 
@@ -113,19 +114,30 @@ struct DuoCameraCaptions: View {
     var unavailable = false
 }
 
-/// Both screens disclose camera use. Only the owner runs the meter, and the
-/// stop control removes this entire interface and its scene accessory.
-struct DuoCaptureInterface<Partner: View>: View {
+/// Attach the accessory to the visible inner reader. The language pill opens
+/// the owner's display settings, suspending the light meter immediately.
+struct DuoCaptureInterface<Partner: View>: ViewModifier {
     let lang: TurnLogic.Lang
     let stop: () -> Void
     let partner: Partner
     @Environment(\.scenePhase) private var phase
     @State private var meter = DuoLightMeter()
     @State private var light = DuoLightState()
-    @State private var accessoryAvailable = false
+    @State private var accessoryAvailable: Bool?
 
-    var body: some View {
-        captureInterface
+    func body(content: Content) -> some View {
+        captureInterface(content)
+            .environment(\.duoLightReading, accessoryAvailable == true ? light.contrast.label(lang) : nil)
+            .overlay(alignment: .bottom) {
+                if light.unavailable || accessoryAvailable == false {
+                    Button(lang.duoText("Außendisplay nicht verfügbar · Tischmodus",
+                                        "Cover unavailable · Tabletop", "Pantalla exterior no disponible · Sobremesa",
+                                        "외부 화면 사용 불가 · 탁상 모드"), action: stop)
+                        .font(.footnote.weight(.medium))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("duo.coverUnavailable")
+                }
+            }
             .task(id: phase) {
                 guard phase == .active else { meter.stop(); return }
                 let allowed = await AVCaptureDevice.requestAccess(for: .video)
@@ -145,39 +157,19 @@ struct DuoCaptureInterface<Partner: View>: View {
             .onDisappear { meter.stop() }
     }
 
-    @ViewBuilder private var captureInterface: some View {
+    @ViewBuilder private func captureInterface(_ content: Content) -> some View {
         #if compiler(>=6.4) && !DUO_SDK_27_0
         if #available(iOS 27.1, *) {
-            meterControls.sceneAccessory {
+            content.sceneAccessory {
                 CameraCaptureAccessory {
                     DuoMeteredPartner(light: light, content: partner)
                 }
-                .onAvailabilityChange { available in accessoryAvailable = available }
+                .onAvailabilityChange { accessoryAvailable = $0 }
             }
-        } else { meterControls }
+        } else { content }
         #else
-        meterControls
+        content
         #endif
-    }
-
-    private var meterControls: some View {
-        let unavailable = lang.duoText("Kamera nicht verfügbar", "Camera unavailable", "Cámara no disponible", "카메라 사용 불가")
-        let active = lang.duoText("Kamera an · Auto-Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste", "카메라 켜짐 · 자동 대비")
-        let waiting = lang.duoText("Kamera · Warte auf Außendisplay", "Camera · Waiting for cover", "Cámara · Esperando pantalla", "카메라 · 외부 화면 대기 중")
-        return HStack(spacing: 12) {
-            Label(light.unavailable ? unavailable : (accessoryAvailable ? active : waiting),
-                  systemImage: light.unavailable ? "camera.slash" : "camera")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityValue(accessoryAvailable ? light.contrast.label(lang) : "")
-            Spacer(minLength: 0)
-            Button(lang.duoText("Kamera aus", "Camera off", "Apagar cámara", "카메라 끄기"), action: stop)
-                .frame(minHeight: 44).accessibilityIdentifier("duo.cameraOff")
-        }
-        .font(.footnote.weight(.medium))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, 22)
-        .background(Color.black)
     }
 }
 
@@ -187,12 +179,7 @@ private struct DuoMeteredPartner<Content: View>: View {
 
     var body: some View {
         content.environment(\.duoContrast, light.contrast)
-            .environment(\.duoCameraActive, true)
     }
-}
-
-extension EnvironmentValues {
-    @Entry var duoCameraActive = false
 }
 
 struct DuoPartnerDisplay: View {

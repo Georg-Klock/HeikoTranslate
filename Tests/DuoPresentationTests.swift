@@ -32,6 +32,30 @@ final class DuoPresentationTests: XCTestCase {
         XCTAssertTrue(control.isAccessibilityElement)
     }
 
+    func testInnerPillIsCenteredAtThePhysicalTopEdge() async throws {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive })
+        let window = UIWindow(windowScene: scene)
+        var pill: CGRect?
+        let root = VStack(spacing: 0) {
+            DuoReaderView(frame: DuoScript.frame(at: 11), reader: .home, design: .captions,
+                          openOwnerSettings: {})
+            Color.black.frame(height: 128)
+        }
+        .duoOwnerAtTop()
+        .environment(\.measureDuoPill, { pill = $0 })
+        let host = UIHostingController(rootView: root)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        for _ in 0..<25 { await Task.yield() }
+        let bounds = try XCTUnwrap(pill)
+        XCTAssertEqual(bounds.minY, 0, accuracy: 0.5)
+        XCTAssertEqual(bounds.midX, window.bounds.midX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(bounds.height, 44)
+    }
+
     func testDraftIsLocalToEachReaderAndSettlesIntoOneSlot() {
         let model = ConversationViewModel()
         for turn in DuoScript.turns {
@@ -128,7 +152,7 @@ final class DuoPresentationTests: XCTestCase {
                 let size = owner ? CGSize(width: 669, height: 951) : CGSize(width: 678, height: 466)
                 let preview = VStack(spacing: 0) {
                     DuoReaderView(frame: DuoScript.frame(at: time), reader: reader, design: .captions)
-                        .environment(\.duoCameraActive, !owner)
+                        .environment(\.duoOwnerAtTop, owner)
                     if owner {
                         HeikoMicFace(listening: true, speaking: false, level: 0, muted: false,
                                      slashProgress: 0, micScale: 1, connectingNow: false,
@@ -137,7 +161,8 @@ final class DuoPresentationTests: XCTestCase {
                     }
                 }
                 .foregroundStyle(.white)
-                .padding(.vertical, owner ? 44 : 18)
+                .padding(.top, owner ? 0 : 18)
+                .padding(.bottom, owner ? 44 : 18)
                 .frame(width: size.width, height: size.height)
                 .background(Color.black)
                 .environment(\.colorScheme, .dark)

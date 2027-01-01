@@ -41,6 +41,22 @@ enum CaptionPages {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var duoOwnerAtTop = false
+    #if DEBUG
+    @Entry var measureDuoPill: ((CGRect) -> Void)? = nil
+    #endif
+}
+
+extension View {
+    /// On the open inner display the center of the status bar is clear.
+    /// Keep all other edges and the ordinary iPhone safe area intact.
+    func duoOwnerAtTop(_ enabled: Bool = true) -> some View {
+        environment(\.duoOwnerAtTop, enabled)
+            .ignoresSafeArea(.container, edges: enabled ? .top : [])
+    }
+}
+
 struct DuoLiveCaptions: View {
     let frame: DuoFrame
     let reader: DuoReader
@@ -48,9 +64,13 @@ struct DuoLiveCaptions: View {
     let openOwnerSettings: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.duoContrast) private var contrast
-    @Environment(\.duoCameraActive) private var cameraActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.duoOwnerAtTop) private var ownerAtTop
+    @Environment(\.duoLightReading) private var lightReading
     @ScaledMetric(relativeTo: .title) private var scale: CGFloat = 1
+    #if DEBUG
+    @Environment(\.measureDuoPill) private var measurePill
+    #endif
     private var home: Bool { reader == .home }
     private var lang: TurnLogic.Lang { frame.language(reader) }
     private var other: TurnLogic.Lang { home ? frame.partner : frame.home }
@@ -62,8 +82,13 @@ struct DuoLiveCaptions: View {
             let margin = min(home ? 34.0 : 32.0, max(14, geo.size.width * 0.048))
             VStack(spacing: 0) {
                 header
+                    #if DEBUG
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { rect in
+                        if home { measurePill?(rect) }
+                    }
+                    #endif
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .padding(.top, compact ? 4 : 12)
+                    .padding(.top, home && ownerAtTop ? 0 : (compact ? 4 : 12))
                 GeometryReader { content in
                     let size = content.size
                     let context = home && !compact && !typeSize.isAccessibilitySize && size.height > 355
@@ -103,6 +128,7 @@ struct DuoLiveCaptions: View {
                 Button(action: openOwnerSettings) { HeikoFlagPill(home: lang, partner: other) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(UIStrings.of(lang).settingsLabel)
+                    .accessibilityValue(lightReading ?? "")
             } else {
                 HeikoFlagPill(home: lang, partner: other).accessibilityLabel(lang.endonym)
             }
@@ -117,12 +143,6 @@ struct DuoLiveCaptions: View {
                 .background(Palette.pill, in: Capsule())
                 .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
                 Spacer(minLength: 2)
-                if cameraActive {
-                    Label(lang.duoText("Kamera an", "Camera on", "Cámara activa", "카메라 켜짐"),
-                          systemImage: "camera.fill")
-                        .font(.footnote)
-                    Divider().frame(height: 15)
-                }
                 Label(status, systemImage: frame.hearing ? "waveform" : (frame.listening ? "mic" : "mic.slash"))
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)

@@ -109,7 +109,6 @@ struct DuoReaderView: View {
     var openOwnerSettings: (() -> Void)? = nil
     var isDemo = false
     @Environment(\.duoContrast) private var contrast
-    @Environment(\.duoCameraActive) private var cameraActive
     private var secondaryInk: Color { contrast == .bright ? Color(white: 0.8) : .secondary }
     private var primaryInk: Color { contrast == .dim ? Color(white: 0.90) : .white }
     private var lang: TurnLogic.Lang { frame.language(reader) }
@@ -159,12 +158,6 @@ struct DuoReaderView: View {
                         .background(Palette.pill, in: Capsule())
                         .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 1))
                     Spacer(minLength: 4)
-                    if cameraActive {
-                        Text(lang.duoText("Kamera an · Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste", "카메라 켜짐 · 자동 대비"))
-                            .font(.footnote.weight(.medium)).foregroundStyle(secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                    }
                     listeningStatus
                 }
             }

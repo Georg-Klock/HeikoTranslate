@@ -9,7 +9,7 @@ final class DuoReaderUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["duo.key"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["duo.saveKey"].isEnabled)
         XCTAssertFalse(app.otherElements["duo.partner"].exists)
-        XCTAssertFalse(app.buttons["duo.cameraOff"].exists)
+        XCTAssertFalse(app.buttons["duo.coverUnavailable"].exists)
     }
 
     func testSonioxReplayRefusesOpenAISetupBeforeSharing() {
@@ -20,7 +20,7 @@ final class DuoReaderUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Gerätetest · Konfiguration prüfen"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.secureTextFields["duo.key"].exists)
         XCTAssertFalse(app.otherElements["duo.partner"].exists)
-        XCTAssertFalse(app.buttons["duo.cameraOff"].exists)
+        XCTAssertFalse(app.buttons["duo.coverUnavailable"].exists)
     }
 
     func testBothReadersSurviveRotationAndLargeType() {

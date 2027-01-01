@@ -149,6 +149,7 @@ struct ContentView: View {
                 DuoDemo(onClose: { mode = .standard })
             } else if mode == .tabletop || mode == .cameraCaptions {
                 sharedInterpreter
+                    .duoOwnerAtTop(cover.posture == .open && (cover.automatic || mode == .cameraCaptions))
             } else {
                 backgroundGradient.ignoresSafeArea()
                 GeometryReader { geo in
@@ -180,7 +181,7 @@ struct ContentView: View {
                 self.nextMode = nil
             }
         }) {
-            LanguageSettingsSheet(viewModel: viewModel,
+            LanguageSettingsSheet(viewModel: viewModel, showsCoverSettings: cover.posture == .open,
                                   openTabletop: { selectMode(.tabletop) },
                                   openCameraCaptions: { selectMode(.cameraCaptions) },
                                   openDemo: { selectMode(.demo) })
@@ -266,17 +267,6 @@ struct ContentView: View {
             } else if cover.ownerOnly || showingSettings {
                 DuoReaderView(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom),
                               reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
-                if cover.offersStart && !showingSettings {
-                    let lang = viewModel.homeLang
-                    Label(lang.duoText("Beim Start: Kamera für den Außenkontrast",
-                                       "Starting uses the camera for cover contrast",
-                                       "Al iniciar: cámara para el contraste", "시작 시 외부 화면 대비를 위해 카메라 사용"),
-                          systemImage: "camera")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                        .accessibilityIdentifier("duo.cameraDisclosure")
-                }
             } else {
                 DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom), openOwnerSettings: openOwnerSettings)
             }

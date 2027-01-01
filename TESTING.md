@@ -1728,3 +1728,11 @@ All 374 unit tests passed on an open Duo. The new checks cover release before ta
 The two-display Soniox replay substituted two presses and two releases, one per synthetic fixture. It verified a removed input callback after each release and reported one translation service start, input off at completion, two correct language directions and both readers advancing through 0, 1 and 2 turns. Observed last-input-to-commit intervals were 3,541 and 3,516 ms. Both readers showed translated drafts and both callback differences rounded to 0 ms. No real microphone input or audible playback was used.
 
 The unsigned Release build compiled. Soniox L3 passed 87/89 checks. The existing German pause case again issued two releases with seven words in the first original, also on its single retry. The replay covers the model and service paths with synthetic input. Finger gestures, real microphone hardware shutoff, acoustic playback and VoiceOver direct touch still need hands-on verification.
+
+### Build 105 · Top-aligned inner reader
+
+The Duo ran 375 unit tests with zero failures. The inner reader test checks that the pill starts at the top edge within half a point, centers within one point and retains at least a 44-point touch target. The unsigned Release build compiled. The paired reference images show synthetic reader layouts only. Camera metering remains disclosed in owner settings and the permission prompt.
+
+Soniox L3 passed 80 of 84 evaluated assertions on the initial run. The short English fixture produced no message once and passed 8/8 on its retry. The German pause fixture produced two messages and two releases, with seven words in the first original. The retry passed 7/9 and repeated the two releases and short original.
+
+The signed build reported a top coordinate of 0 points during the two-display Soniox replay. Two synthetic holds and two releases produced two correctly directed turns in one session. Both readers advanced from 0 to 1 to 2 and received drafts for each turn. Input was off after release. The live app reopened with both physical backlights active and its microphone off.

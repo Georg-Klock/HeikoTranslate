@@ -40,6 +40,7 @@ struct DuoStage: View {
                 .dynamicTypeSize(...DynamicTypeSize.large)
             VStack(spacing: 0) {
                 DuoReaderView(frame: frame, reader: reader, design: design)
+                    .environment(\.duoOwnerAtTop, reader == .home)
                 if reader == .home {
                     HeikoMicFace(listening: true, speaking: false, level: frame.hearing ? 0.45 : 0,
                                  muted: false, slashProgress: 0, micScale: frame.hearing ? 1.08 : 1,
