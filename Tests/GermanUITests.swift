@@ -81,18 +81,14 @@ final class GermanUITests: XCTestCase {
         // the copy follows the micDenied pattern of saying what the tap does.
         // CANDIDATE: written 2026-08-12, Georg's on-device check pending.
         "Diese Version der App funktioniert nicht mehr. Zum Aktualisieren antippen.",
+        // Owner notice before starting live captions on an open Duo.
+        "Beim Start: Kamera für den Außenkontrast",
     ]
-
-    private var repoRoot: URL {
-        URL(fileURLWithPath: #filePath)      // Tests/GermanUITests.swift
-            .deletingLastPathComponent()      // Tests/
-            .deletingLastPathComponent()      // repo root
-    }
 
     /// Literals that reach the screen. Dynamic interpolations are skipped —
     /// what they interpolate (language display names) is covered by TurnLogic.
     private func userFacingStrings(in file: String) throws -> Set<String> {
-        let url = repoRoot.appendingPathComponent("HeikoTranslate/\(file)")
+        let url = testSourceURL("HeikoTranslate/\(file)")
         let source = try String(contentsOf: url, encoding: .utf8)
         let calls = "Text|Label|Button|TextField|navigationTitle|accessibilityLabel"
         // The literal does NOT have to sit immediately after the opening
@@ -146,7 +142,7 @@ final class GermanUITests: XCTestCase {
     /// ConversationViewModel hands its strings back from computed properties,
     /// so they are assigned or returned rather than passed to a view.
     private func viewModelStrings() throws -> Set<String> {
-        let url = repoRoot.appendingPathComponent("HeikoTranslate/ConversationViewModel.swift")
+        let url = testSourceURL("HeikoTranslate/ConversationViewModel.swift")
         let source = withoutDebugBlocks(try String(contentsOf: url, encoding: .utf8))
         // No newlines inside the literal — otherwise the match runs away
         // across lines and swallows whole argument lists.
@@ -285,7 +281,7 @@ final class GermanUITests: XCTestCase {
     /// the gear), and in German.
     func testL1_28_logSharingIsReachableAndGerman() throws {
         let sheet = try String(
-            contentsOf: repoRoot.appendingPathComponent("HeikoTranslate/LanguageSettingsSheet.swift"),
+            contentsOf: testSourceURL("HeikoTranslate/LanguageSettingsSheet.swift"),
             encoding: .utf8)
         XCTAssertTrue(sheet.contains("ShareLink"),
                       "the settings sheet must offer the log directly")
@@ -308,7 +304,7 @@ final class GermanUITests: XCTestCase {
     /// Connect can never point at different pages.
     func testL1_79_privacyPolicyRowIsReachableAndCanonical() throws {
         let sheet = try String(
-            contentsOf: repoRoot.appendingPathComponent("HeikoTranslate/LanguageSettingsSheet.swift"),
+            contentsOf: testSourceURL("HeikoTranslate/LanguageSettingsSheet.swift"),
             encoding: .utf8)
         XCTAssertTrue(sheet.contains("https://www.georgklock.com/heiko-translate-privacy"),
                       "the settings sheet must link the published policy, www. form")

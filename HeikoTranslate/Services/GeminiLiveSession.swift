@@ -132,6 +132,8 @@ final class GeminiLiveSession: NSObject {
         case outputLanguage(String)
         case inputTranscript(String)
         case outputTranscript(String)
+        /// Replaceable text for the two readers. Never enters playback or commit.
+        case captionPreview(SonioxPreview)
         case turnComplete
         /// The server abandoned the response it was streaming: the audio
         /// chunks sent for it are superseded, and a replacement follows.

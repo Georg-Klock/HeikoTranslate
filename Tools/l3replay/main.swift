@@ -339,7 +339,7 @@ final class ReplayRunner {
             // release (#78).
             releaseArmed = true
             releaseDeferredSince = nil
-        case .outputLanguage, .heartbeat:
+        case .outputLanguage, .heartbeat, .captionPreview:
             break
         case .outputTranscript(let text):
             trace("OUT", lang, text)

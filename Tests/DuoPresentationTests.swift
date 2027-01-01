@@ -1,8 +1,121 @@
 import XCTest
+import UIKit
+import SwiftUI
 @testable import HeikoTranslate
 
 @MainActor
 final class DuoPresentationTests: XCTestCase {
+    func testDraftIsLocalToEachReaderAndSettlesIntoOneSlot() {
+        let model = ConversationViewModel()
+        for turn in DuoScript.turns {
+            let count = model.messages.count
+            model.updateReaderDraft(ReaderDraft(original: turn.original, translation: "", fromHome: turn.fromHome))
+            let waiting = DuoFrame(model: model, sharingFrom: 0)
+            let listener: DuoReader = turn.fromHome ? .partner : .home
+            XCTAssertTrue(waiting.provisional(listener).isEmpty)
+            XCTAssertEqual(waiting.caption(listener)?.ordinal, count > 0 ? count - 1 : nil)
+            model.updateReaderDraft(ReaderDraft(original: turn.original, translation: turn.translation,
+                                                fromHome: turn.fromHome))
+            let draft = DuoFrame(model: model, sharingFrom: 0)
+            XCTAssertEqual(draft.turns.count, count)
+            model.acceptUtterance(original: turn.original, translation: turn.translation, fromHome: turn.fromHome)
+            let final = DuoFrame(model: model, sharingFrom: 0)
+            for reader in [DuoReader.home, .partner] {
+                XCTAssertEqual(draft.caption(reader)?.primary, final.caption(reader)?.primary)
+                XCTAssertEqual(draft.caption(reader)?.ordinal, count)
+                XCTAssertEqual(final.caption(reader)?.ordinal, count)
+                XCTAssertEqual(final.caption(reader)?.provisional, false)
+                XCTAssertEqual(draft.caption(reader)?.provisional, true)
+            }
+            XCTAssertEqual(final.turns.count, count + 1)
+            XCTAssertNil(model.readerDraft)
+        }
+    }
+
+    func testCoverRequiresAnOpenDeviceAndAUserStart() {
+        var policy = DuoCoverPolicy()
+        func active() -> Bool { policy.presentsAccessory(explicit: false, listening: true, privateSheet: false) }
+        XCTAssertFalse(active())
+        policy.posture = .open
+        XCTAssertFalse(active())
+        policy.armed = policy.offersStart
+        XCTAssertFalse(policy.presentsAccessory(explicit: false, listening: false, privateSheet: false))
+        XCTAssertTrue(active())
+        XCTAssertFalse(policy.presentsAccessory(explicit: true, listening: true, privateSheet: true))
+        policy.posture = .closed
+        XCTAssertFalse(active())
+        XCTAssertFalse(policy.presentsAccessory(explicit: true, listening: true, privateSheet: false))
+        policy.posture = .open
+        XCTAssertTrue(active())
+        policy.automatic = false
+        XCTAssertFalse(active())
+    }
+
+    func testCaptionPaginationPreservesLongTextAndGraphemesAcrossLayouts() {
+        let sentence = String(repeating: "Wo ist der Bahnhof? Können Sie mir bitte helfen? 👋🏽 안녕하세요! ", count: 9)
+        for (width, height, size): (CGFloat, CGFloat, CGFloat) in [(600, 270, 48), (278, 94, 42), (534, 205, 92)] {
+            let pages = CaptionPages.split(sentence, font: .systemFont(ofSize: size), width: width, height: height)
+            XCTAssertGreaterThan(pages.count, 1)
+            XCTAssertTrue(pages.allSatisfy { !$0.isEmpty && !$0.contains("�") })
+            XCTAssertEqual(pages.joined(), sentence)
+        }
+    }
+
+    func testSonioxReplacementsNeverBecomeSpokenOrCommittedText() {
+        let pair = ["de", "en"]
+        let first: [[String: Any]] = [
+            ["language": "de", "text": "Kann", "is_final": true],
+            ["language": "de", "text": " er", "is_final": false],
+            ["language": "en", "text": "Can he", "translation_status": "translation", "is_final": false]
+        ]
+        let second: [[String: Any]] = [
+            ["language": "de", "text": " ich", "is_final": false],
+            ["language": "en", "text": "Can I", "translation_status": "translation", "is_final": false],
+            ["language": "es", "text": "fuera", "translation_status": "translation", "is_final": false]
+        ]
+        XCTAssertEqual(SonioxPreview(tokens: first, pair: pair).spoken, " er")
+        XCTAssertEqual(SonioxPreview(tokens: second, pair: pair).translations, ["en": "Can I"])
+        var parser = SonioxTokenParser(pair: pair)
+        XCTAssertEqual(parser.consume(first), [.vote(language: "de"), .spoken(text: "Kann")])
+        XCTAssertEqual(parser.consume(second), [.vote(language: "de")])
+    }
+
+    /// Render synthetic views only, without touching any device screen or live model.
+    func testNativeCaptionLayoutsAtMeasuredPanelSizes() throws {
+        for (label, time, type): (String, Double, DynamicTypeSize) in [
+            ("draft", 2.2, .large), ("question", 4, .large), ("reply", 11, .large),
+            ("accessible", 11, .accessibility5)
+        ] {
+            for reader in [DuoReader.home, .partner] {
+                let owner = reader == .home
+                let size = owner ? CGSize(width: 669, height: 951) : CGSize(width: 678, height: 466)
+                let preview = VStack(spacing: 0) {
+                    DuoReaderView(frame: DuoScript.frame(at: time), reader: reader, design: .captions)
+                        .environment(\.duoCameraActive, !owner)
+                    if owner {
+                        HeikoMicFace(listening: true, speaking: false, level: 0, muted: false,
+                                     slashProgress: 0, micScale: 1, connectingNow: false,
+                                     showConnectingSpinner: false, animatesRings: false)
+                            .frame(width: 108, height: 108)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(.vertical, owner ? 44 : 18)
+                .frame(width: size.width, height: size.height)
+                .background(Color.black)
+                .environment(\.colorScheme, .dark)
+                .environment(\.dynamicTypeSize, type)
+                let renderer = ImageRenderer(content: preview)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertEqual(image.size, size)
+                let attachment = XCTAttachment(image: image)
+                attachment.name = label + (owner ? "-inner" : "-cover")
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+    }
+
     func testPartnerContrastFollowsExposureWithoutFlicker() {
         func metered(_ previous: DuoContrast, _ ev: Double) -> DuoContrast {
             previous.adjusted(aperture: 2, seconds: 4 / exp2(ev), iso: 100)

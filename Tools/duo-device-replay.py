@@ -54,6 +54,12 @@ def run(device, both_displays=False, setup_key=False, engine="openai-realtime"):
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if both_displays and not all({1, 2} <= set(report.get(side, [])) for side in ("innerCounts", "coverCounts")):
         return 1
+    if engine == "soniox" and both_displays:
+        if not report.get("autoActivated") or any(
+            len(report.get(key, [])) != 2 or min(report[key]) <= 0
+            for key in ("innerDraftUpdates", "coverDraftUpdates", "translationLeadMS")
+        ):
+            return 1
     turns = report["turns"]
     if not (report["result"] == "finished" and report["engine"] == engine
             and report["completedInputs"] == 2 and report["handshake"] and report["serviceStarts"] == 1

@@ -31,6 +31,7 @@ struct DuoFrame {
     let turns: ArraySlice<Message>
     let draft: String
     let draftFromHome: Bool?
+    let translatedDraft: String
     let home: TurnLogic.Lang
     let partner: TurnLogic.Lang
     let listening: Bool
@@ -40,8 +41,10 @@ struct DuoFrame {
     @MainActor
     init(model: ConversationViewModel, sharingFrom index: Int) {
         turns = model.messages.dropFirst(index)
-        draft = model.liveTranscript
-        draftFromHome = model.liveIsHome
+        let streaming = model.readerDraft
+        draft = streaming?.original ?? model.liveTranscript
+        translatedDraft = streaming?.translation ?? ""
+        draftFromHome = streaming?.fromHome ?? model.liveIsHome
         home = model.homeLang
         partner = model.partnerLang
         listening = model.isListening
@@ -52,7 +55,8 @@ struct DuoFrame {
         if model.repeatRequest != nil { partnerNotice = strings.didNotCatch }
     }
 
-    init(turns: ArraySlice<Message>, draft: String, draftFromHome: Bool?, hearing: Bool) {
+    init(turns: ArraySlice<Message>, draft: String, draftFromHome: Bool?, hearing: Bool, translatedDraft: String = "") {
+        self.translatedDraft = translatedDraft
         self.turns = turns
         self.draft = draft
         self.draftFromHome = draftFromHome
@@ -70,6 +74,25 @@ struct DuoFrame {
             : (turn.translation, turn.original)
     }
 
+    /// A listener never gets a foreign transcript in the primary position.
+    /// Keep their last complete caption readable until their own words arrive.
+    func provisional(_ reader: DuoReader) -> String {
+        guard let draftFromHome else { return "" }
+        return draftFromHome == (reader == .home) ? draft : translatedDraft
+    }
+
+    func caption(_ reader: DuoReader) -> DuoCaption? {
+        let partial = provisional(reader)
+        if !partial.isEmpty, let draftFromHome {
+            return DuoCaption(primary: partial, secondary: "", fromHome: draftFromHome,
+                              provisional: true, ordinal: turns.count)
+        }
+        guard let last = turns.last else { return nil }
+        let pair = lines(last, for: reader)
+        return DuoCaption(primary: pair.primary, secondary: pair.secondary, fromHome: last.fromHome,
+                          provisional: false, ordinal: turns.count - 1)
+    }
+
     func visibleTurns(_ design: DuoDesign, reader: DuoReader) -> ArraySlice<Message> {
         switch design {
         case .conversation: return reader == .partner ? turns.suffix(2) : turns
@@ -85,7 +108,6 @@ struct DuoReaderView: View {
     let design: DuoDesign
     var openOwnerSettings: (() -> Void)? = nil
     var isDemo = false
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.duoContrast) private var contrast
     @Environment(\.duoCameraActive) private var cameraActive
     private var secondaryInk: Color { contrast == .bright ? Color(white: 0.8) : .secondary }
@@ -104,6 +126,20 @@ struct DuoReaderView: View {
     }
 
     var body: some View {
+        Group {
+            if design == .captions {
+                DuoLiveCaptions(frame: frame, reader: reader, status: status,
+                                openOwnerSettings: openOwnerSettings)
+            } else {
+                alternateDesign
+            }
+        }
+        .background(Color.black)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(reader == .home ? "duo.home" : "duo.partner")
+    }
+
+    private var alternateDesign: some View {
         VStack(spacing: 8) {
             if reader == .home {
                 if let openOwnerSettings {
@@ -143,8 +179,8 @@ struct DuoReaderView: View {
                         ForEach(frame.visibleTurns(design, reader: reader)) { turn in
                             row(turn)
                         }
-                        if !frame.draft.isEmpty {
-                            Text(frame.draft)
+                        if !frame.provisional(reader).isEmpty {
+                            Text(frame.provisional(reader))
                                 .font(.title3)
                                 .foregroundStyle(secondaryInk)
                                 .padding(.horizontal, ChatMetrics.textHorizontal).padding(.vertical, 8)
@@ -164,8 +200,6 @@ struct DuoReaderView: View {
         .padding(.horizontal, reader == .home ? 22 : 18)
         .padding(.vertical, reader == .home ? 20 : 12)
         .background(Palette.backgroundTop)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(reader == .home ? "duo.home" : "duo.partner")
     }
 
     private var listeningStatus: some View {
@@ -180,7 +214,7 @@ struct DuoReaderView: View {
         let current = turn.id == frame.turns.last?.id && frame.draft.isEmpty
         let alignment: HorizontalAlignment = turn.fromHome ? .trailing : .leading
         let weight: Font.Weight = contrast == .bright ? .bold : .medium
-        let bubble = design == .conversation || (design == .captions && (reader == .home || current))
+        let bubble = design == .conversation
         let shape = ChatBubbleShape(tailOnRight: turn.fromHome, hasTail: current)
         return VStack(alignment: alignment, spacing: ChatMetrics.lineGap) {
             if current && design == .minimal {
@@ -193,7 +227,7 @@ struct DuoReaderView: View {
                 .tracking(ChatMetrics.primaryTracking)
                 .foregroundStyle(current ? primaryInk : secondaryInk)
                 .environment(\.locale, Locale(identifier: lang.rawValue))
-            if design == .conversation || (current && !typeSize.isAccessibilitySize && design == .captions) {
+            if design == .conversation {
                 Text(lines.secondary).font(.subheadline).foregroundStyle(secondaryInk)
                     .environment(\.locale, Locale(identifier: other.rawValue))
             }

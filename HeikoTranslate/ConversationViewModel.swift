@@ -173,6 +173,7 @@ final class ConversationViewModel: ObservableObject {
         guard !original.isEmpty else { return }
         messages.append(Message(original: original, translation: translation, fromHome: fromHome))
         liveTranscript = ""
+        updateReaderDraft(nil)
         if !keyRevoked { errorMessage = nil }
     }
 
@@ -180,6 +181,11 @@ final class ConversationViewModel: ObservableObject {
     /// Live, word-by-word transcript of what's being said right now, in the
     /// language it's spoken. Cleared when the turn finalizes into a message.
     @Published private(set) var liveTranscript = ""
+    @Published private(set) var readerDraft: ReaderDraft?
+
+    func updateReaderDraft(_ draft: ReaderDraft?) {
+        if readerDraft != draft { readerDraft = draft }
+    }
     /// Which side the in-progress line belongs on: `true` German (right),
     /// `false` foreign (left), `nil` not known yet. While it's nil the line
     /// stays centred and unaligned — guessing produced text that started on
@@ -1281,6 +1287,7 @@ final class ConversationViewModel: ObservableObject {
                                 translation: turn.translation,
                                 fromHome: turn.isHome))
         liveTranscript = ""
+        updateReaderDraft(nil)
         liveIsHome = nil
         activity = .idle
         try? await Task.sleep(nanoseconds: 700_000_000)
@@ -1375,6 +1382,7 @@ final class ConversationViewModel: ObservableObject {
                 onError: { [weak self] message in
                     self?.handleServiceError(message)
                 },
+                onReaderDraft: { [weak self] draft in self?.updateReaderDraft(draft) },
                 onInputLevel: { [weak self] level in
                     // Smooth the jitter out, but let a rise through fast so
                     // the flag moves the moment someone starts talking.
@@ -1447,6 +1455,7 @@ final class ConversationViewModel: ObservableObject {
         runningEngine = nil
         activity = .idle
         liveTranscript = ""
+        updateReaderDraft(nil)
         liveIsHome = nil
         micLevel = 0
     }

@@ -11,14 +11,8 @@ import XCTest
 @MainActor
 final class ClockSeamTests: XCTestCase {
 
-    private var repoRoot: URL {
-        URL(fileURLWithPath: #filePath)      // Tests/ClockSeamTests.swift
-            .deletingLastPathComponent()      // Tests/
-            .deletingLastPathComponent()      // repo root
-    }
-
     private func source(_ path: String) throws -> String {
-        try String(contentsOf: repoRoot.appendingPathComponent(path), encoding: .utf8)
+        try String(contentsOf: testSourceURL(path), encoding: .utf8)
     }
 
     /// The file with every `#if DEBUG … #endif` region removed — what ships.

@@ -115,6 +115,7 @@ struct ContentView: View {
     @State private var showingSettings = false
     private enum DuoMode { case standard, tabletop, cameraCaptions, demo }
     @State private var mode = DuoMode.tabletop
+    @State private var cover = DuoCoverPolicy()
     @State private var nextMode: DuoMode?
     @State private var pairAtSheetOpen: [TurnLogic.Lang] = []
     @State private var sharingBoundary: Int?
@@ -156,6 +157,7 @@ struct ContentView: View {
                 }
             }
         }
+        .observeDuoPosture { cover.posture = $0 }
         // onDismiss, not a callback from the Done button: the sheet can also be
         // swiped away, and both mean "back at the main screen". This is the one
         // moment the chosen pair reaches the sessions — while the sheet is open
@@ -169,6 +171,7 @@ struct ContentView: View {
             if let nextMode {
                 sharingBoundary = viewModel.messages.count
                 mode = nextMode
+                cover.automatic = nextMode == .cameraCaptions
                 self.nextMode = nil
             }
         }) {
@@ -242,15 +245,32 @@ struct ContentView: View {
 
     private func openOwnerSettings() {
         pairAtSheetOpen = [viewModel.homeLang, viewModel.partnerLang]
-        if mode == .cameraCaptions { mode = .tabletop }
         showingSettings = true
     }
 
     private var sharedInterpreter: some View {
         VStack(spacing: 0) {
-            if mode == .cameraCaptions {
+            if cover.presentsAccessory(explicit: mode == .cameraCaptions, listening: viewModel.isListening,
+                                       privateSheet: showingSettings) {
                 DuoCameraCaptions(model: viewModel, sharingFrom: sharingFrom,
-                                  openOwnerSettings: openOwnerSettings, stop: { mode = .tabletop })
+                                  openOwnerSettings: openOwnerSettings, stop: {
+                    cover.automatic = false
+                    mode = .tabletop
+                })
+            } else if cover.ownerOnly || showingSettings {
+                DuoReaderView(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom),
+                              reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+                if cover.offersStart && !showingSettings {
+                    let lang = viewModel.homeLang
+                    Label(lang.duoText("Beim Start: Kamera für den Außenkontrast",
+                                       "Starting uses the camera for cover contrast",
+                                       "Al iniciar: cámara para el contraste", "시작 시 외부 화면 대비를 위해 카메라 사용"),
+                          systemImage: "camera")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                        .accessibilityIdentifier("duo.cameraDisclosure")
+                }
             } else {
                 DuoTabletop(frame: DuoFrame(model: viewModel, sharingFrom: sharingFrom), openOwnerSettings: openOwnerSettings)
             }
@@ -263,8 +283,8 @@ struct ContentView: View {
                     .frame(width: 48, height: 48)
                 Spacer()
                 micButton
-                    .scaleEffect(0.65)
-                    .frame(width: 82, height: 74)
+                    .scaleEffect(cover.ownerOnly || mode == .cameraCaptions ? 0.90 : 0.65)
+                    .frame(width: 98, height: cover.ownerOnly || mode == .cameraCaptions ? 106 : 74)
                 Spacer()
                 Color.clear.frame(width: 48, height: 1)
             }
@@ -745,7 +765,13 @@ struct ContentView: View {
 
     private var micButton: some View {
         Button {
-            if mode != .standard && viewModel.isListening { sharingBoundary = viewModel.messages.count }
+            if mode != .standard && viewModel.isListening {
+                sharingBoundary = viewModel.messages.count
+                cover.armed = false
+                if mode == .cameraCaptions { mode = .tabletop }
+            } else if mode == .tabletop && !viewModel.isLaunching {
+                cover.armed = cover.offersStart
+            }
             viewModel.toggleButton()
         } label: {
             HeikoMicFace(listening: viewModel.isListening, speaking: viewModel.isSpeaking,

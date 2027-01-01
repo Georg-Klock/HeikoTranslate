@@ -58,6 +58,28 @@ struct DuoReplayLauncher: View {
     }
 }
 
+/// Timestamp each SwiftUI reader independently. Only synthetic replay uses
+/// this observer. No camera images, microphone samples or device clocks leave it.
+private struct ReaderSamples {
+    var counts = Set<Int>()
+    var firstDraft = [Int: Double]()
+    var changes = [Int: Int]()
+    var commits = [Int: Double]()
+
+    mutating func record(_ caption: DuoCaption?) {
+        guard let caption else { counts.insert(0); return }
+        let index = caption.ordinal
+        let now = ProcessInfo.processInfo.systemUptime
+        if caption.provisional {
+            if firstDraft[index] == nil { firstDraft[index] = now }
+            changes[index, default: 0] += 1
+        } else {
+            counts.insert(index + 1)
+            if commits[index] == nil { commits[index] = now }
+        }
+    }
+}
+
 struct DuoRealtimeReplay: View {
     let expectedEngine: TranslationEngine
     @StateObject private var model = ConversationViewModel()
@@ -65,17 +87,24 @@ struct DuoRealtimeReplay: View {
     @Environment(\.scenePhase) private var phase
     @State private var started = false
     @State private var bothDisplays = ProcessInfo.processInfo.arguments.contains("-DuoBothDisplays")
-    @State private var innerCounts = Set<Int>()
-    @State private var coverCounts = Set<Int>()
+    @State private var inner = ReaderSamples()
+    @State private var outer = ReaderSamples()
+    @State private var cover = DuoCoverPolicy()
+    @State private var autoActivated = false
 
     var body: some View {
         VStack {
             if bothDisplays {
-                DuoCaptureInterface(lang: .de, stop: { bothDisplays = false },
-                                    partner: DuoPartnerDisplay(model: model, sharingFrom: 0,
-                                                               reportCount: { coverCounts.insert($0) }))
-                DuoReaderView(frame: DuoFrame(model: model, sharingFrom: 0), reader: .home, design: .captions)
-                    .onChange(of: model.messages.count, initial: true) { _, count in innerCounts.insert(count) }
+                if autoActivated || cover.presentsAccessory(explicit: false, listening: model.isListening,
+                                                            privateSheet: false) {
+                    DuoCameraCaptions(model: model, sharingFrom: 0, openOwnerSettings: {},
+                                      stop: { bothDisplays = false }, observe: { reader, caption in
+                        if reader == .home { inner.record(caption) } else { outer.record(caption) }
+                    })
+                    .onAppear { autoActivated = true }
+                } else {
+                    Text("Gerätetest · Warte auf geöffnetes Gerät")
+                }
             } else {
                 DuoTabletop(frame: DuoFrame(model: model, sharingFrom: 0))
             }
@@ -83,6 +112,7 @@ struct DuoRealtimeReplay: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .observeDuoPosture { cover.posture = $0 }
         .task(id: phase) {
             guard phase == .active, !started else { return }
             started = true
@@ -121,9 +151,20 @@ struct DuoRealtimeReplay: View {
             else { throw ReplayError.format }
             silence.frameLength = frames
             silence.floatChannelData![0].initialize(repeating: 0, count: Int(frames))
+            if bothDisplays {
+                // Substitute only the owner's start gesture. The same hinge
+                // policy and production accessory drive the two real views.
+                for _ in 0..<100 where !cover.offersStart { try await Task.sleep(for: .milliseconds(50)) }
+                guard cover.offersStart else { throw ReplayError.posture }
+                cover.armed = true
+            }
             await model.beginListening()
             let clock = ContinuousClock()
             let deadline = clock.now + .seconds(55)
+            if bothDisplays {
+                for _ in 0..<160 where outer.counts.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+                guard !outer.counts.isEmpty else { throw ReplayError.cover }
+            }
             var quietUntil = clock.now + .seconds(1)
             var drainUntil: ContinuousClock.Instant?
             while clock.now < deadline {
@@ -155,6 +196,10 @@ struct DuoRealtimeReplay: View {
                 }
                 try await Task.sleep(for: .milliseconds(20))
             }
+        } catch ReplayError.posture {
+            result = "no_open_hinge"
+        } catch ReplayError.cover {
+            result = "cover_unavailable"
         } catch is CancellationError {
             result = "interrupted"
         } catch {
@@ -165,10 +210,26 @@ struct DuoRealtimeReplay: View {
             ["speaker": turn.fromHome ? "de" : "en", "de": frame.lines(turn, for: .home).primary,
              "en": frame.lines(turn, for: .partner).primary]
         }
+        let indices = Array(turns.indices)
+        func difference(_ end: Double?, _ start: Double?) -> Int {
+            guard let end, let start else { return -1 }
+            return Int(((end - start) * 1000).rounded())
+        }
         let report: [String: Any] = [
             "run": UserDefaults.standard.string(forKey: "DuoReplayID") ?? "",
             "result": result, "engine": model.engine.rawValue, "handshake": sawHandshake,
-            "innerCounts": innerCounts.sorted(), "coverCounts": coverCounts.sorted(),
+            "innerCounts": inner.counts.sorted(), "coverCounts": outer.counts.sorted(),
+            "autoActivated": autoActivated,
+            "innerDraftUpdates": indices.map { inner.changes[$0] ?? 0 },
+            "coverDraftUpdates": indices.map { outer.changes[$0] ?? 0 },
+            "translationLeadMS": indices.map { index in
+                let listener = turns[index]["speaker"] == "de" ? outer : inner
+                return difference(listener.commits[index], listener.firstDraft[index])
+            },
+            "readerCommitDeltaMS": indices.map { index in
+                guard let a = inner.commits[index], let b = outer.commits[index] else { return -1 }
+                return difference(max(a, b), min(a, b))
+            },
             "lastInputToCommitMS": commitDelayMS,
             "completedInputs": completedInputs, "serviceStarts": model.serviceStartCount, "turns": turns
         ]
@@ -178,6 +239,6 @@ struct DuoRealtimeReplay: View {
         } catch { status = "Gerätetest · Ergebnis konnte nicht gespeichert werden" }
     }
 
-    private enum ReplayError: Error { case configuration, format }
+    private enum ReplayError: Error { case configuration, format, posture, cover }
 }
 #endif

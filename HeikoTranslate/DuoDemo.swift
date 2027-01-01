@@ -21,10 +21,14 @@ enum DuoScript {
         let words = turn.original.split(separator: " ")
         let committed = offset >= 3
         let count = min(words.count, Int(offset / 2.7 * Double(words.count)) + 1)
+        // Illustrative timings only. Both languages follow the same fictional clock.
+        let translated = turn.translation.split(separator: " ")
+        let translatedCount = min(translated.count, Int(max(0, offset - 0.32) / 2.4 * Double(translated.count)))
         return DuoFrame(turns: turns.prefix(index + (committed ? 1 : 0)),
                         draft: committed ? "" : words.prefix(count).joined(separator: " "),
                         draftFromHome: committed ? nil : turn.fromHome,
-                        hearing: !committed)
+                        hearing: !committed,
+                        translatedDraft: committed ? "" : translated.prefix(translatedCount).joined(separator: " "))
     }
 }
 

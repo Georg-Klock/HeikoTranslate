@@ -95,13 +95,15 @@ struct DuoCameraCaptions: View {
     let sharingFrom: Int
     let openOwnerSettings: () -> Void
     let stop: () -> Void
+    var observe: ((DuoReader, DuoCaption?) -> Void)? = nil
 
     var body: some View {
+        let frame = DuoFrame(model: model, sharingFrom: sharingFrom)
         VStack(spacing: 0) {
+            DuoReaderView(frame: frame, reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+                .onChange(of: frame.caption(.home), initial: true) { _, caption in observe?(.home, caption) }
             DuoCaptureInterface(lang: model.homeLang, stop: stop,
-                                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom))
-            DuoReaderView(frame: DuoFrame(model: model, sharingFrom: sharingFrom),
-                          reader: .home, design: .captions, openOwnerSettings: openOwnerSettings)
+                                partner: DuoPartnerDisplay(model: model, sharingFrom: sharingFrom, observe: observe))
         }
     }
 }
@@ -159,26 +161,23 @@ struct DuoCaptureInterface<Partner: View>: View {
     }
 
     private var meterControls: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                if light.unavailable {
-                    Text(lang.duoText("Kamera nicht verfügbar", "Camera unavailable", "Cámara no disponible", "카메라를 사용할 수 없습니다"))
-                } else {
-                    Text(lang.duoText("Kamera an · Automatischer Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste automático", "카메라 켜짐 · 자동 대비"))
-                    Text(accessoryAvailable ? light.contrast.label(lang)
-                         : lang.duoText("Warte auf Außendisplay", "Waiting for cover display", "Esperando pantalla exterior", "외부 화면 대기 중"))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .font(.footnote.weight(.medium))
-            .fixedSize(horizontal: false, vertical: true)
+        let unavailable = lang.duoText("Kamera nicht verfügbar", "Camera unavailable", "Cámara no disponible", "카메라 사용 불가")
+        let active = lang.duoText("Kamera an · Auto-Kontrast", "Camera on · Auto contrast", "Cámara activa · Contraste", "카메라 켜짐 · 자동 대비")
+        let waiting = lang.duoText("Kamera · Warte auf Außendisplay", "Camera · Waiting for cover", "Cámara · Esperando pantalla", "카메라 · 외부 화면 대기 중")
+        return HStack(spacing: 12) {
+            Label(light.unavailable ? unavailable : (accessoryAvailable ? active : waiting),
+                  systemImage: light.unavailable ? "camera.slash" : "camera")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityValue(accessoryAvailable ? light.contrast.label(lang) : "")
             Spacer(minLength: 0)
             Button(lang.duoText("Kamera aus", "Camera off", "Apagar cámara", "카메라 끄기"), action: stop)
-                .font(.subheadline.weight(.medium)).buttonStyle(.bordered)
                 .frame(minHeight: 44).accessibilityIdentifier("duo.cameraOff")
         }
-        .padding(.horizontal, 22).padding(.vertical, 6)
-        .background(Palette.backgroundTop)
+        .font(.footnote.weight(.medium))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 22)
+        .background(Color.black)
     }
 }
 
@@ -199,12 +198,12 @@ extension EnvironmentValues {
 struct DuoPartnerDisplay: View {
     @ObservedObject var model: ConversationViewModel
     let sharingFrom: Int
-    var reportCount: ((Int) -> Void)? = nil
+    var observe: ((DuoReader, DuoCaption?) -> Void)? = nil
 
     var body: some View {
         let frame = DuoFrame(model: model, sharingFrom: sharingFrom)
         DuoReaderView(frame: frame, reader: .partner, design: .captions)
             .foregroundStyle(.white).preferredColorScheme(.dark)
-            .onChange(of: frame.turns.count, initial: true) { _, count in reportCount?(count) }
+            .onChange(of: frame.caption(.partner), initial: true) { _, caption in observe?(.partner, caption) }
     }
 }

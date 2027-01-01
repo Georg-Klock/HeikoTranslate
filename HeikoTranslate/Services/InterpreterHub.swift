@@ -138,6 +138,12 @@ final class InterpreterHub {
 
     private func handle(_ event: GeminiLiveSession.Event, language: String? = nil) {
         switch event {
+        case .captionPreview:
+            // Both language proxies share the same view model. Publish once.
+            lock.lock()
+            let recipient = pair.compactMap { proxies[$0] }.first
+            lock.unlock()
+            recipient?.onEvent(event)
         case .audioChunk, .outputTranscript:
             if let language {
                 // Labelled by the backend: straight to that side. The

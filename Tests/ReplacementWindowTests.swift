@@ -39,10 +39,12 @@ final class ReplacementWindowTests: XCTestCase {
 
     private let clock = ManualClock()
 
-    private func startedService() throws -> (GeminiLiveTranslationService, Sockets) {
+    private func startedService(engine: TranslationEngine = .gemini,
+                                drafts: ((ReaderDraft?) -> Void)? = nil) throws -> (GeminiLiveTranslationService, Sockets) {
         let sockets = Sockets()
         let service = GeminiLiveTranslationService(clock: clock)
         service.skipAudioIOForTesting = true
+        service.engine = engine
         service.sessionFactoryForTesting = { lang, onEvent in
             let fake = FakeSocket(onEvent: onEvent)
             sockets.current[lang] = fake
@@ -51,7 +53,7 @@ final class ReplacementWindowTests: XCTestCase {
         try service.start(
             home: .de, partner: .en,
             onPartialInput: { _ in }, onUtterance: { _, _, _ in },
-            onActivity: { _ in }, onError: { _ in })
+            onActivity: { _ in }, onError: { _ in }, onReaderDraft: drafts)
         return (service, sockets)
     }
 
@@ -59,6 +61,34 @@ final class ReplacementWindowTests: XCTestCase {
         sockets.current[.de]?.onEvent(.setupComplete)
         sockets.current[.en]?.onEvent(.setupComplete)
         await drain()
+    }
+
+    func testSonioxRevisionsRespectSilenceAndTurnBoundaries() async throws {
+        var latest: ReaderDraft?
+        let (service, sockets) = try startedService(engine: .soniox) { latest = $0 }
+        defer { service.stopSession() }
+        await bringUp(sockets)
+        let emit = try XCTUnwrap(sockets.current[.de]).onEvent
+        func revise(_ text: String) {
+            emit(.captionPreview(SonioxPreview(tokens: [
+                ["language": "de", "text": " Morgen", "is_final": false],
+                ["language": "en", "text": text, "translation_status": "translation", "is_final": false]
+            ], pair: ["de", "en"])))
+        }
+        revise("stale")
+        await drain()
+        XCTAssertNil(latest)
+        service.markSpeechHeardForTesting()
+        emit(.inputTranscript("Guten"))
+        revise("Good night")
+        await drain()
+        revise("Good morning")
+        await drain()
+        XCTAssertEqual(latest, ReaderDraft(original: "Guten Morgen", translation: "Good morning", fromHome: true))
+        service.endTurnForTesting()
+        revise("late")
+        await drain()
+        XCTAssertNil(latest)
     }
 
     // The goAway renewal: the replacement receives NOTHING before its own

@@ -37,7 +37,7 @@ targets:
         # in parentheses. Bump BOTH on every install to a real device, so
         # "is my phone current?" is answerable at a glance.
         CFBundleShortVersionString: "2.4"
-        CFBundleVersion: "102"
+        CFBundleVersion: "103"
         # Two letters naming the experiment this build carries, appended to
         # the pill: "2.4.75 EC". Empty on main and on anything heading for
         # TestFlight — an unmarked number is a normal build, which is the
@@ -79,6 +79,26 @@ targets:
     platform: iOS
     sources:
       - path: Tests
+    # Four L1 checks inspect the app's source. A device cannot open #filePath.
+    # Copy only these public inputs to the unit-test bundle, never to the app.
+    postCompileScripts:
+      - name: Stage L1 source checks
+        inputFiles:
+          - $(SRCROOT)/HeikoTranslate/ContentView.swift
+          - $(SRCROOT)/HeikoTranslate/LanguageSettingsSheet.swift
+          - $(SRCROOT)/HeikoTranslate/ConversationViewModel.swift
+          - $(SRCROOT)/HeikoTranslate/Services/GeminiLiveTranslationService.swift
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ContentView.swift.txt
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/LanguageSettingsSheet.swift.txt
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ConversationViewModel.swift.txt
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GeminiLiveTranslationService.swift.txt
+        script: |
+          set -eu
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+          cp "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
+          cp "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_2"
+          cp "$SCRIPT_INPUT_FILE_3" "$SCRIPT_OUTPUT_FILE_3"
     dependencies:
       - target: HeikoTranslate
     settings:

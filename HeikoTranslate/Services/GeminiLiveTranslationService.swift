@@ -317,6 +317,8 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// Called as the user's speech is transcribed, word by word, in the
     /// language being spoken — for a live "what I'm hearing" display.
     private var onPartialInput: ((String) -> Void)?
+    private var onReaderDraft: ((ReaderDraft?) -> Void)?
+    private var previewSource: Lang?
     /// Called once per finished spoken turn: both lines of the turn and whether
     /// the HOME language was spoken.
     private var onUtterance: ((_ original: String, _ translation: String, _ wasHome: Bool) -> Void)?
@@ -646,6 +648,7 @@ final class GeminiLiveTranslationService: ObservableObject {
         onUtterance: @escaping (_ original: String, _ translation: String, _ wasHome: Bool) -> Void,
         onActivity: @escaping (Activity) -> Void,
         onError: @escaping (String) -> Void,
+        onReaderDraft: ((ReaderDraft?) -> Void)? = nil,
         onInputLevel: ((Double) -> Void)? = nil,
         onDirection: ((Bool?) -> Void)? = nil,
         onServerRecovered: (() -> Void)? = nil,
@@ -676,6 +679,7 @@ final class GeminiLiveTranslationService: ObservableObject {
         self.onDirection = onDirection
         lastReportedDirection = nil
         self.onPartialInput = onPartialInput
+        self.onReaderDraft = onReaderDraft
         self.onUtterance = onUtterance
         self.onActivity = onActivity
         self.onError = onError
@@ -807,6 +811,8 @@ final class GeminiLiveTranslationService: ObservableObject {
         turnCoordinator.reset()
         inputs = [:]
         outputs = [:]
+        previewSource = nil
+        onReaderDraft?(nil)
         pendingOutput = [:]
         speechHeardThisTurn = false
         stopDirectionRecheck()
@@ -1312,6 +1318,21 @@ final class GeminiLiveTranslationService: ObservableObject {
             // to be able to correct the translator (#84 review).
             turn.noteOutputs(outputs, inputs: inputs, at: clock.now)
             reportDirectionIfChanged()
+        case .captionPreview(let preview):
+            guard engine == .soniox, speechHeardThisTurn, !turn.hasCommitted else { return }
+            if let code = preview.source, let source = Lang(rawValue: code), activePair.contains(source) {
+                previewSource = source
+            }
+            // Provisional direction follows labelled speech. A translation
+            // may arrive later in a frame without any new source words.
+            guard let source = previewSource else { return }
+            let target = source == turn.home ? turn.partner : turn.home
+            let original = turn.bestTranscript(from: inputs) + preview.spoken
+            let translated = (outputs[target] ?? "") + (preview.translations[target.rawValue] ?? "")
+            onReaderDraft?(ReaderDraft(
+                original: original.trimmingCharacters(in: .whitespacesAndNewlines),
+                translation: translated.trimmingCharacters(in: .whitespacesAndNewlines),
+                fromHome: source == turn.home))
         case .outputLanguage:
             break
         case .inputTranscript(let text):

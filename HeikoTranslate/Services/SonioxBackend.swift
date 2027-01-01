@@ -223,6 +223,9 @@ final class SonioxBackend: NSObject, InterpreterBackend {
                 sink(.turnComplete, nil)
             }
         }
+        // Every frame supersedes the preceding non-final suffix. All final
+        // deltas above arrive first and stay on the existing speech path.
+        if !tokens.isEmpty { sink(.captionPreview(SonioxPreview(tokens: tokens, pair: pair)), nil) }
     }
 
     private func handleTTS(_ object: [String: Any]) {
@@ -367,4 +370,32 @@ struct SonioxTokenParser {
         }
         return actions
     }
+}
+
+
+/// One replaceable suffix per language. Never append a revision to a final.
+struct SonioxPreview: Equatable {
+    var source: String?
+    var spoken = ""
+    var translations: [String: String] = [:]
+
+    init(tokens: [[String: Any]], pair: [String]) {
+        for token in tokens {
+            guard let text = token["text"] as? String, !text.isEmpty,
+                  !(text.hasPrefix("<") && text.hasSuffix(">")),
+                  let language = token["language"] as? String, pair.contains(language)
+            else { continue }
+            let translated = token["translation_status"] as? String == "translation"
+            if !translated { source = language }
+            guard (token["is_final"] as? Bool) == false else { continue }
+            if translated { translations[language, default: ""] += text }
+            else { spoken += text }
+        }
+    }
+}
+
+struct ReaderDraft: Equatable {
+    let original: String
+    let translation: String
+    let fromHome: Bool
 }
