@@ -89,37 +89,25 @@ The home language is always one side of every bubble. The pair is
 explicit, so nothing is inferred from the conversation anymore.
 
 ### 3.2 The single control
-One button. Tap it to mute; tap again to unmute. Nothing else is
-interactive.
+The microphone starts off. Hold the circle for the words to be translated,
+regardless of who speaks. Lifting the finger, moving outside the circle or
+losing the touch stops microphone capture. A tap never latches the microphone.
+The German instruction is `Zum Sprechen gedrückt halten`.
 
-> **Deviation, first noted 2026-07-27, status 2026-09-08:** the app is
-> *supposed* to start already listening, and R4 depends on it. It still
-> opens muted and says `Zum Sprechen antippen` under the button — honest
-> about not listening rather than looking alive while hearing nothing.
->
-> The launch-capture bug it waits on still reproduces, on every cold start
-> in the 26 device logs of 2026-08-17 to 08-19: the first audio tap of a
-> process delivers zero buffers, the 0.5s mic watchdog rebuilds the audio
-> path, and buffers flow from about 1.1s after the start (2.4.77: engine
-> started at +1.5s, rebuilt at +2.6s, 19 buffers by +4.5s). With the hot mic
-> that dead window would sit at launch, so speech in the first ~1.1s after
-> launch would be lost; behind a tap it sits after the tap, where nobody has
-> started speaking. Restoring the hot mic therefore waits on the
-> dead-first-tap defect itself — the watchdog's rebuild is what works, and
-> the open question is why the first start needs it — which is a device
-> question the L1 suite cannot reach. Restoring the mic changes what a
-> tester sees on launch, which by `docs/release.md`'s own test is a
-> marketing-version question.
+A pending permission grant cannot outlive a press. Changing modes, opening
+settings, losing foreground focus, folding closed or receiving an audio
+interruption cancels capture. Only a new press can start it again. The
+translation and playback of words already captured may finish after release.
 
 ### 3.3 Turn-taking
-1. A person speaks.
+1. The owner holds the mic while either person speaks.
 2. The app shows the words appearing live, in the language being spoken.
 3. **When they stop** — not before — the app speaks the translation out
    loud. The model is a *simultaneous* interpreter and starts producing
    translated audio mid-sentence; playing it as it arrives talks over the
    speaker and cuts their turn short. So translated audio is held until
    they have been quiet for about a second, then played.
-4. The app is ready for the next person immediately after.
+4. Release the microphone for privacy and hold again for the next person.
 
 ## 4. The screen
 
@@ -155,7 +143,7 @@ interactive.
   said.
 
 ### 4.2 The button
-- Shows a **microphone**. It says start and stop, which is an action; the
+- Shows a **microphone**. A strike-through means the microphone is off. The
   languages are state and live in the pill at the top (§4.4). The button
   used to carry the split flag, doing both jobs at once — and a flag does
   not tell anyone what pressing it will do.
@@ -171,24 +159,9 @@ A capsule showing **the two flags of the current pair** — partner left,
 home right, matching the conversation's sides — opens the language sheet:
 two wheel pickers, each parking its selection in a chat bubble on the side
 that language occupies in the conversation. Selecting the same language on both
-sides swaps them. The choice is remembered; changing it mid-conversation
-restarts the translation. This is the ONLY settings surface, deliberately
-quiet — Heiko never needs it.
-
-**Choosing a language touches no connection.** While the sheet is open,
-nothing is torn down, opened or reconfigured: the wheels move a selection and
-nothing else. The new pair takes effect once, when the sheet is dismissed and
-the main screen is back, and only if it differs from the pair already running
-— so opening the sheet and closing it again is free, and an in-flight turn
-survives it.
-
-The reason is that a wheel has no way to say which values were chosen and
-which were merely scrolled past. Applying each one as it arrives made a single
-change from one partner language to another restart the sessions five times,
-stopping the microphone each time (GitHub #146) — which R4 forbids, since
-speech arriving during a teardown has nowhere to go. Sheet dismissal is the
-only signal that means "this is the pair I want"; no debounce interval can
-separate a rest between detents from a decision.
+sides swaps them. Opening settings ends the active hold and its connection.
+The wheels save the selected pair. Only a new press starts the translation
+service with those choices.
 
 Beneath the wheels sit three quiet rows, all in the reader's language: the
 text-size slider, the log-share row ("Protokoll an Georg senden", the one
@@ -202,10 +175,8 @@ A **Übersetzungsdienst** row picks the engine the sessions run on: Google
 Gemini, OpenAI Translate (two sessions), OpenAI Realtime (one
 session interpreting both ways), Soniox (text translation spoken by a synthetic
 voice) or Grok. **Duo defaults to OpenAI Realtime.** Its two readers share a single bidirectional session. The options are vendor names and are
-shown untranslated in every UI language. It follows the wheels' rule: the
-choice is remembered at once and takes effect when the sheet closes, so
-switching mid-conversation restarts the translation exactly once, and closing
-the sheet on the engine already running costs nothing. It exists to compare
+shown untranslated in every UI language. A new choice takes effect on the next press.
+It exists to compare
 vendors on real conversations. A choice whose key is missing from the build
 fails as a connection error, never as the update sentence
 (ARCHITECTURE.md, "Engines").
@@ -226,7 +197,7 @@ to anything in the status slot below the button.
 | Ready, nothing happening | *(blank)* |
 | Hearing speech | `Verstehe` |
 | Speaking the translation | `Übersetze` |
-| Muted | `Mikrofon pausiert` (red) |
+| Mic off | `Zum Sprechen gedrückt halten` on the owner display |
 
 ### 4.5 Connection warning (German, persistent)
 
@@ -234,7 +205,7 @@ iOS has no public signal-strength API, so quality is inferred from what
 the app can observe. While a warning condition holds, a capsule pill sits
 in the status slot under the button — where instructions always appear —
 never floating over the transcript (a first version did, and covered the
-bubbles). The red "Mikrofon pausiert" outranks it:
+bubbles). While the microphone is off, the owner sees the hold instruction.
 
 | Condition | Text | Tint |
 |---|---|---|
@@ -245,18 +216,18 @@ bubbles). The red "Mikrofon pausiert" outranks it:
 
 The echo row is its own condition, not a connection state: it ranks below the
 connection rows (a dead connection translates nothing; missing echo
-cancellation still translates) and above the transient "microphone back on"
-notice. The app retries it in the background between turns and clears the pill
-when it comes back.
+cancellation still translates). Echo recovery can retry only while the mic
+is held. Releasing the mic cancels audio recovery.
 
 **The slot holds one thing at a time, in this order** (GitHub #28, #130, #161):
 
-1. `Mikrofon pausiert` — nothing else matters while the app is not listening.
+1. The struck-through mic and hold instruction indicate that input is off.
 2. *"Nicht verstanden — bitte wiederholen."* (§5.1) — a turn was just
    discarded and the speaker has to act.
 3. A connection warning (the first three rows above).
 4. The echo warning.
-5. *"Mikrofon wieder aktiv — die Übersetzung läuft weiter."* — informational.
+
+The live microphone never resumes automatically.
 
 The request to repeat outranks the warnings because a turn is abandoned most
 often exactly while the connection is degraded or silent, so below them it was
@@ -264,9 +235,7 @@ hidden in the case it exists for, and its five seconds ran out behind the
 warning. It is up for five seconds of screen time — a warning appearing while
 it shows does not shorten it, since a flapping warning would otherwise take it
 down before it was read — and then the standing warning shows through again.
-Muting takes it down: it asks for speech the app cannot hear. The "microphone
-back on" notice reports something that worked, so it still yields to every
-warning.
+A new press clears any remaining request to repeat.
 
 The banner degrades immediately but recovers only after ~3 s of healthy
 traffic, so a marginal connection doesn't make it flicker.
@@ -279,8 +248,8 @@ regardless of what else works.
 - **R1 — One utterance, one bubble.** No duplicates, ever.
 - **R2 — German is always right, foreign is always left.** No exceptions.
 - **R3 — A bubble is only created when the turn is complete.** See §5.1.
-- **R4 — Nothing spoken is lost.** Speech from the moment the app opens must
-  be captured, even while still connecting.
+- **R4 — Preserve intentional speech.** Buffer speech captured during a hold
+  even while connecting. Never capture speech outside a hold.
 - **R5 — Long sentences survive.** A 60-word sentence must be fully
   transcribed and fully translated. (Verified: the API handles this; any
   truncation is our bug.)
@@ -288,8 +257,8 @@ regardless of what else works.
   be treated as new input.
 - **R7 — It recovers by itself.** When a translation session expires, it
   reconnects without the user noticing and without losing the conversation.
-- **R8 — No dead ends.** The app must never sit in a state where speaking
-  does nothing. If something fails, it recovers or says so.
+- **R8 — No dead ends.** Recover failures within the current hold or explain
+  what to do. Recovery must never reopen the microphone after release.
 
 ### 5.1 R3 in detail — live text vs. committed bubbles
 

@@ -31,6 +31,7 @@ protocol InterpreterBackend: AnyObject {
     func connect()
     func close()
     func sendAudio(_ pcm16kData: Data)
+    func finishInput()
 }
 
 extension RealtimeSocketSession: InterpreterBackend {}
@@ -127,11 +128,11 @@ final class InterpreterHub {
     /// one copy may reach the socket, or the model hears everything twice.
     /// The first attached language in pair order sends; if it is between
     /// reconnects, the other takes over, so no chunk is dropped.
-    fileprivate func audio(_ chunk: Data, from proxy: InterpreterProxy) {
+    fileprivate func send(from proxy: InterpreterProxy, _ action: (any InterpreterBackend) -> Void) {
         lock.lock()
         let sender = pair.first { proxies[$0] != nil }
         lock.unlock()
-        if sender == proxy.language { socket.sendAudio(chunk) }
+        if sender == proxy.language { action(socket) }
     }
 
     // MARK: Socket events
@@ -236,6 +237,7 @@ final class InterpreterHub {
         func connect() {}
         func close() {}
         func sendAudio(_ pcm16kData: Data) {}
+        func finishInput() {}
     }
     #endif
 
@@ -264,7 +266,8 @@ final class InterpreterProxy: LiveTranslationSocket {
 
     func connect() { hub.attach(self) }
     func close() { hub.detach(self) }
-    func sendAudio(_ pcm16kData: Data) { hub.audio(pcm16kData, from: self) }
+    func sendAudio(_ pcm16kData: Data) { hub.send(from: self) { $0.sendAudio(pcm16kData) } }
+    func finishInput() { hub.send(from: self) { $0.finishInput() } }
 }
 
 /// `gpt-realtime-2` told to interpret between the pair's two languages.

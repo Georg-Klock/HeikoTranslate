@@ -478,7 +478,7 @@ final class EngineTests: XCTestCase {
     /// once, on dismissal, like a language change (#146); choosing the one
     /// already running costs nothing.
     func testL1_133_engineChangeRestartsOnceOnDismiss() async {
-        let vm = ConversationViewModel()
+        let vm = ConversationViewModel(requiresHold: false)
         vm.homeLang = .de
         vm.partnerLang = .en
         vm.engine = .gemini
@@ -503,7 +503,7 @@ final class EngineTests: XCTestCase {
     /// L1.133b — picking the running engine again restarts nothing, and an
     /// unknown stored value falls back to Gemini instead of failing.
     func testL1_133b_sameEngineIsFreeAndUnknownFallsBack() async {
-        let vm = ConversationViewModel()
+        let vm = ConversationViewModel(requiresHold: false)
         vm.engine = .gemini
         vm.permissionRequestForTesting = { true }
         vm.serviceStartForTesting = { true }

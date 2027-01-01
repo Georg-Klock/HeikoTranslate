@@ -30,7 +30,7 @@ final class PendingStartTests: XCTestCase {
     }
 
     private func makeModel(prompt: HeldPrompt) -> ConversationViewModel {
-        let vm = ConversationViewModel()
+        let vm = ConversationViewModel(requiresHold: false)
         vm.permissionRequestForTesting = { await prompt.request() }
         vm.serviceStartForTesting = { true }
         return vm
@@ -48,6 +48,89 @@ final class PendingStartTests: XCTestCase {
     private static func interruption(_ type: AVAudioSession.InterruptionType) -> Notification {
         Notification(name: AVAudioSession.interruptionNotification, object: nil,
                      userInfo: [AVAudioSessionInterruptionTypeKey: type.rawValue])
+    }
+
+    func testLiftBeforeStartAndTapCannotStartCapture() async {
+        let vm = ConversationViewModel()
+        vm.permissionRequestForTesting = { true }
+        vm.serviceStartForTesting = { true }
+        vm.toggleButton()
+        await vm.beginListening()
+        vm.pressMic()
+        vm.releaseMic()
+        await drain()
+        XCTAssertFalse(vm.isListening)
+        XCTAssertEqual(vm.serviceStartCount, 0)
+        XCTAssertFalse(vm.micHeld)
+    }
+
+    func testReleaseRevokesDelayedGrantEvenAcrossAnotherPress() async {
+        let prompt = HeldPrompt()
+        let vm = ConversationViewModel()
+        vm.permissionRequestForTesting = { await prompt.request() }
+        vm.serviceStartForTesting = { true }
+        vm.pressMic()
+        await drain()
+        vm.releaseMic()
+        vm.pressMic()
+        await drain()
+        prompt.resolve(true)
+        await drain()
+        XCTAssertFalse(vm.isListening)
+        XCTAssertTrue(vm.isLaunching)
+        prompt.resolve(true)
+        await drain()
+        XCTAssertTrue(vm.isListening)
+        XCTAssertEqual(vm.serviceStartCount, 1)
+        vm.releaseMic()
+        XCTAssertFalse(vm.isListening)
+        XCTAssertTrue(vm.micReadsAsMuted)
+    }
+
+    func testNoAutomaticMicOnAfterFocusCallOrSettings() async {
+        let vm = ConversationViewModel()
+        vm.permissionRequestForTesting = { true }
+        vm.serviceStartForTesting = { true }
+        for count in 1...4 {
+            vm.pressMic()
+            vm.pressMic()
+            await drain()
+            XCTAssertTrue(vm.isListening)
+            switch count {
+            case 1: vm.handleScenePhase(.inactive)
+            case 2: vm.handleScenePhase(.background)
+            case 3: vm.handleAudioInterruption(Self.interruption(.began))
+            default: vm.languageSelectionDidFinish()
+            }
+            XCTAssertFalse(vm.isListening)
+            XCTAssertFalse(vm.micHeld)
+            vm.handleAudioInterruption(Self.interruption(.ended))
+            vm.handleScenePhase(.active)
+            await drain()
+            XCTAssertFalse(vm.isListening)
+            XCTAssertEqual(vm.serviceStartCount, count)
+            XCTAssertFalse(vm.resumeWhenActive)
+        }
+    }
+
+    func testPreviousIdleDisconnectCannotStopNewHold() async {
+        let clock = DeferredClock()
+        let vm = ConversationViewModel(clock: clock)
+        vm.permissionRequestForTesting = { true }
+        vm.serviceStartForTesting = { true }
+        vm.pressMic()
+        await drain()
+        vm.releaseMic()
+        XCTAssertTrue(vm.finishingPress)
+        clock.fireArmedTimers()
+        vm.pressMic()
+        await drain()
+        clock.deliverQueuedBodies()
+        XCTAssertTrue(vm.isListening)
+        vm.releaseMic()
+        clock.fireArmedTimers()
+        clock.deliverQueuedBodies()
+        XCTAssertFalse(vm.presentingCaptions)
     }
 
     // Two taps during a delayed permission response: exactly ONE service

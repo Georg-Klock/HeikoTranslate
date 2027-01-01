@@ -157,7 +157,12 @@ struct ContentView: View {
                 }
             }
         }
-        .observeDuoPosture { cover.posture = $0 }
+        .observeDuoPosture { posture in
+            if cover.posture == .open && posture != .open { viewModel.cancelMicPress() }
+            cover.posture = posture
+        }
+        .onDisappear { viewModel.cancelMicPress() }
+        .onChange(of: mode) { _, _ in viewModel.cancelMicPress() }
         // onDismiss, not a callback from the Done button: the sheet can also be
         // swiped away, and both mean "back at the main screen". This is the one
         // moment the chosen pair reaches the sessions — while the sheet is open
@@ -244,13 +249,14 @@ struct ContentView: View {
     }
 
     private func openOwnerSettings() {
+        viewModel.cancelMicPress()
         pairAtSheetOpen = [viewModel.homeLang, viewModel.partnerLang]
         showingSettings = true
     }
 
     private var sharedInterpreter: some View {
         VStack(spacing: 0) {
-            if cover.presentsAccessory(explicit: mode == .cameraCaptions, listening: viewModel.isListening,
+            if cover.presentsAccessory(explicit: mode == .cameraCaptions, listening: viewModel.presentingCaptions,
                                        privateSheet: showingSettings) {
                 DuoCameraCaptions(model: viewModel, sharingFrom: sharingFrom,
                                   openOwnerSettings: openOwnerSettings, stop: {
@@ -277,6 +283,13 @@ struct ContentView: View {
             if let message = viewModel.errorMessage ?? viewModel.slotNotice?.text {
                 Text(message).font(.footnote).foregroundStyle(.secondary)
             }
+            Text(viewModel.isListening ? viewModel.strings.stopListeningLabel : viewModel.strings.startListeningLabel)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(viewModel.isListening ? Color.white : .secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+                .accessibilityHidden(true)
+                .opacity(viewModel.micPermissionDenied ? 0 : 1)
             HStack {
                 Button { mode = .standard } label: { Image(systemName: "chevron.backward") }
                     .accessibilityLabel(viewModel.strings.done)
@@ -388,7 +401,7 @@ struct ContentView: View {
             }
             // Status and hint read BEFORE the control they describe, so they
             // sit above it. They used to hang underneath, which put the one
-            // sentence telling Heiko what to do ("Zum Sprechen antippen") in
+            // sentence telling Heiko what to do ("Zum Sprechen gedrückt halten") in
             // the strip of screen a thumb reaching for the button covers.
             statusSlot
 
@@ -452,7 +465,7 @@ struct ContentView: View {
     }
 
     private var languagePill: some View {
-        Button { showingSettings = true } label: {
+        Button(action: openOwnerSettings) {
             HeikoFlagPill(home: viewModel.homeLang, partner: viewModel.partnerLang)
         }
         .buttonStyle(.plain)
@@ -764,22 +777,30 @@ struct ContentView: View {
     }
 
     private var micButton: some View {
-        Button {
-            if mode != .standard && viewModel.isListening {
-                sharingBoundary = viewModel.messages.count
-                cover.armed = false
-                if mode == .cameraCaptions { mode = .tabletop }
-            } else if mode == .tabletop && !viewModel.isLaunching {
-                cover.armed = cover.offersStart
+        HeikoMicFace(listening: viewModel.isListening, speaking: viewModel.isSpeaking,
+                     level: viewModel.micLevel, muted: viewModel.micReadsAsMuted && !Self.forceConnectingPreview,
+                     slashProgress: slashProgress, micScale: micScale, connectingNow: connectingNow,
+                     showConnectingSpinner: showConnectingSpinner)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .overlay {
+            if viewModel.micPermissionDenied || viewModel.keyRevoked {
+                Button(action: viewModel.toggleButton) { Color.clear.contentShape(Circle()) }
+                    .frame(width: MicGlyph.buttonDiameter, height: MicGlyph.buttonDiameter)
+                    .accessibilityLabel(viewModel.keyRevoked ? viewModel.strings.updateRequired : viewModel.strings.micDenied)
+            } else {
+                HoldToTalkControl(
+                    label: viewModel.isListening ? viewModel.strings.stopListeningLabel : viewModel.strings.startListeningLabel,
+                    press: {
+                        guard scenePhase == .active, !showingSettings else { return }
+                        if mode == .tabletop { cover.armed = cover.offersStart }
+                        viewModel.pressMic()
+                    },
+                    release: viewModel.releaseMic
+                )
+                .frame(width: MicGlyph.buttonDiameter, height: MicGlyph.buttonDiameter)
             }
-            viewModel.toggleButton()
-        } label: {
-            HeikoMicFace(listening: viewModel.isListening, speaking: viewModel.isSpeaking,
-                         level: viewModel.micLevel, muted: viewModel.micReadsAsMuted && !Self.forceConnectingPreview,
-                         slashProgress: slashProgress, micScale: micScale, connectingNow: connectingNow,
-                         showConnectingSpinner: showConnectingSpinner)
         }
-        .buttonStyle(.plain)
         // The ring waits out `connectingSpinnerDelay` before appearing, and
         // `.task(id:)` cancels the wait the moment connecting ends — so a
         // connection that beats the delay never draws it at all. That is the
@@ -791,8 +812,6 @@ struct ContentView: View {
             guard !Task.isCancelled else { return }
             showConnectingSpinner = true
         }
-        .accessibilityLabel(viewModel.isListening ? viewModel.strings.stopListeningLabel
-                                                  : viewModel.strings.startListeningLabel)
         .animation(.easeOut(duration: 0.1), value: viewModel.micLevel)
         .animation(.easeInOut(duration: 0.25), value: viewModel.isSpeaking)
         .animation(.easeInOut(duration: 0.2), value: viewModel.isListening)

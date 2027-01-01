@@ -655,4 +655,10 @@ Duo opens in Live captions. Both readers project the same committed turn through
 
 Soniox uses the same shared hub and two language proxies. The backend publishes one replaceable preview per token frame. The service combines it with finalized text for the active turn and delivers a single `ReaderDraft` to the conversation model. A reader selects its own language, keeps the last completed line while waiting and promotes the draft in place. Preview events cannot release a turn, change the committed transcript or enqueue speech.
 
-`DuoCoverPolicy` tracks the hinge independently of audio. One explicit microphone start on an open Duo arms automatic cover presentation. Closing the device or entering owner settings removes the accessory. Turning off the camera restores tabletop without stopping the interpreter. The partner scene observes the existing model and never starts another service.
+`DuoCoverPolicy` tracks the hinge independently of audio. Holding the mic on an open Duo arms automatic cover presentation. Closing the device or entering owner settings removes the accessory. Turning off the camera restores tabletop without stopping the interpreter. The partner scene observes the existing model and never starts another service.
+
+### Hold-to-talk input
+
+The owner control uses UIKit touch tracking inside the SwiftUI mic face. The first contact starts a generation-checked permission request. Lift, sliding out or cancellation invalidates the request. Inactivity, an audio interruption, leaving the view or opening settings revokes the hold. Neither a delayed grant nor an automatic resume can authorize another press.
+
+On release the service invalidates its tap generation, removes the tap, stops the voice-processing engine, deactivates recording and disarms microphone recovery. The current response can finish for up to 30 seconds. Soniox gets one [manual finalization](https://docs.soniox.com/stt/rt/manual-finalization) per ready shared socket. Its final marker closes the current speech stream. Other providers receive a generated silent tail. Only audio already captured during a hold may drain from the connection buffer. A separate playback-only engine can speak the reply with input off. A new press can reuse the existing translation connection.

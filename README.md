@@ -49,8 +49,8 @@ wrong too often to be trusted directly.
 
 Playing audio is irreversible — it can speak the other person's words in the
 wrong voice — so translated audio is held and released only after the turn
-commits. The microphone never closes while a translation plays; the iPhone's
-hardware echo cancellation keeps the app from re-hearing its own output. The
+commits. The microphone is active only while the owner holds the button.
+The iPhone's hardware echo cancellation protects speech during a hold. The
 model does not reliably signal end-of-turn (verified on the wire), so turns
 are ended by measured idle timeouts, and watchdogs recover on their own from
 dead microphones, expired sessions, and dropped connections.
@@ -190,6 +190,6 @@ design/                          Icon sources and design iterations
 
 Open the Duo with the hinge horizontal. The owner reads German in broad portrait. The partner reads English on the panoramic cover. Ordinary iPhones offer tabletop captions and the original conversation view. [Designs, demonstration and device limits](docs/duo.md).
 
-For Soniox, set `SONIOX_API_KEY` in the local, ignored `Secrets.plist` before building and choose **Soniox** in the language sheet. The phone remembers the choice. On an open Duo, read the camera notice and tap the microphone once to start interpreting and request the cover. Tap again to stop. **Kamera aus** switches to tabletop without interrupting interpretation. The camera meters ambient light for caption contrast. No video appears and the app saves or sends no camera images.
+For Soniox, set `SONIOX_API_KEY` in the local, ignored `Secrets.plist` before building and choose **Soniox** in the language sheet. The phone remembers the choice. On an open Duo, read the camera notice and **hold the microphone while either person speaks**. Release it or slide off the circle to stop capture. The translation can still finish. Press again for the reply. Calls, settings and leaving the foreground cancel the hold. Returning never opens the microphone. **Kamera aus** switches to tabletop without interrupting interpretation. The camera meters ambient light for caption contrast. No video appears and the app saves or sends no camera images.
 
 For the fictional conversation on a physical Duo, unfold the phone and choose **Duo → Demo ansehen → Beide Displays mit Kamera**. Allow camera access for automatic caption contrast. Neither display shows a video feed. German stays on the inner screen. iOS presents English on the cover when eligible. **Kamera aus** stops capture and returns to the gallery. The demo uses no microphone or translation service.

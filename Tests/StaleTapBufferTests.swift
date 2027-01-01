@@ -21,6 +21,7 @@ final class StaleTapBufferTests: XCTestCase {
         let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false)!
         private(set) var tap: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
         private(set) var starts = 0
+        private(set) var stops = 0
         func activateSession() throws {}
         func enableVoiceProcessing() throws {}
         func wirePlayer() {}
@@ -29,13 +30,15 @@ final class StaleTapBufferTests: XCTestCase {
         func installTap(_ block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) { tap = block }
         func removeTap() { tap = nil }
         func startPlayback() {}
-        func stopPlaybackAndEngine() {}
+        func stopPlaybackAndEngine() { stops += 1 }
         func deactivateSession() {}
     }
 
     private final class FakeSocket: LiveTranslationSocket {
         let onEvent: (GeminiLiveSession.Event) -> Void
         var sent: [Data] = []
+        var finishes = 0
+        func finishInput() { finishes += 1 }
         init(onEvent: @escaping (GeminiLiveSession.Event) -> Void) { self.onEvent = onEvent }
         func connect() {}
         func close() {}
@@ -73,6 +76,63 @@ final class StaleTapBufferTests: XCTestCase {
     }
 
     private func drain() async { for _ in 0..<25 { await Task.yield() } }
+
+    func testReleaseStopsInputRejectsLatePCMAndPreventsWatchdogRestarts() async throws {
+        let graph = CapturingAudioGraph()
+        let clock = ManualClock()
+        let sockets = Sockets()
+        let service = makeService(graph, clock, sockets)
+        defer { service.stopSession() }
+        try start(service)
+        let old = try XCTUnwrap(graph.tap)
+        let socket = try XCTUnwrap(sockets.current[.de])
+        for s in sockets.current.values { s.onEvent(.setupComplete) }
+        await drain()
+        try deliverQueued(through: old, format: graph.format)
+        service.releaseInput()
+        service.releaseInput()
+        XCTAssertNil(graph.tap)
+        XCTAssertEqual(graph.stops, 1)
+        XCTAssertEqual(socket.finishes, 1)
+        try deliverQueued(through: old, format: graph.format)
+        await drain()
+        clock.advance(by: 12)
+        service.fireMicWatchdogForTesting()
+        XCTAssertTrue(socket.sent.isEmpty)
+        XCTAssertEqual(graph.starts, 1)
+        XCTAssertTrue(service.isRunning)
+        try service.resumeInput()
+        XCTAssertNotNil(graph.tap)
+        XCTAssertEqual(graph.starts, 2)
+        XCTAssertTrue(socket === sockets.current[.de])
+        try deliverQueued(through: old, format: graph.format)
+        await drain()
+        XCTAssertTrue(socket.sent.isEmpty)
+        service.releaseInput()
+        XCTAssertEqual(socket.finishes, 2)
+    }
+
+    func testReleaseBeforeHandshakeFlushesOnlyTheHeldAudioThenEnds() async throws {
+        let graph = CapturingAudioGraph()
+        let clock = ManualClock()
+        let sockets = Sockets()
+        let service = makeService(graph, clock, sockets)
+        defer { service.stopSession() }
+        try start(service)
+        let tap = try XCTUnwrap(graph.tap)
+        try deliverQueued(through: tap, format: graph.format)
+        await drain()
+        service.releaseInput()
+        try deliverQueued(through: tap, format: graph.format)
+        let socket = try XCTUnwrap(sockets.current[.de])
+        XCTAssertEqual(socket.finishes, 0)
+        for s in sockets.current.values { s.onEvent(.setupComplete) }
+        await drain()
+        XCTAssertEqual(socket.sent.count, 1)
+        XCTAssertEqual(socket.finishes, 1)
+        XCTAssertNil(graph.tap)
+        XCTAssertEqual(graph.starts, 1)
+    }
 
     /// L1.125 — the issue's case. Run one's tap delivers a buffer; before its
     /// hops run, the app is stopped and started again; run two's tap is dead.

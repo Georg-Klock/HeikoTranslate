@@ -156,6 +156,10 @@ final class ConversationViewModel: ObservableObject {
     /// listening there is nothing to restart: the next start reads the stored
     /// pair, which `persistAndApplyLanguages` has already written.
     func languageSelectionDidFinish() {
+        if requiresHold {
+            cancelMicPress()
+            return
+        }
         guard let runningPair,
               runningPair != (homeLang, partnerLang) || runningEngine != engine else { return }
         languageRestartCount += 1
@@ -491,7 +495,7 @@ final class ConversationViewModel: ObservableObject {
     /// user is the least able to recover from it. GitHub #25.
     var startHint: String? {
         guard errorMessage == nil else { return nil }
-        return (!isListening && !hasEverStarted && !isLaunching) ? strings.tapToSpeak : nil
+        return (!isListening && (requiresHold || !hasEverStarted) && !isLaunching) ? strings.tapToSpeak : nil
     }
 
     /// True once the microphone has been refused. iOS only ever prompts once,
@@ -653,7 +657,7 @@ final class ConversationViewModel: ObservableObject {
         if keyRevoked { return "" }
         if !isListening {
             if isLaunching { return strings.connecting }
-            return hasEverStarted ? strings.micPaused : ""
+            return hasEverStarted && !requiresHold ? strings.micPaused : ""
         }
         switch activity {
         case .connecting: return strings.connecting
@@ -745,7 +749,61 @@ final class ConversationViewModel: ObservableObject {
     let clock: any TimerScheduling
     private let translator: GeminiLiveTranslationService
 
-    /// The single control: tap to start listening, tap again to mute.
+    // The live app always requires a physical hold. The continuous mode
+    // remains available to the original lifecycle regression fixtures.
+    private let requiresHold: Bool
+    private(set) var micHeld = false
+    @Published private(set) var finishingPress = false
+    private var idleDisconnect: (any ScheduledTimer)?
+    var presentingCaptions: Bool { isListening || finishingPress }
+
+    func pressMic() {
+        guard requiresHold, !micHeld, sceneIsActive, !keyRevoked, !micPermissionDenied else { return }
+        micHeld = true
+        noteManualToggle()
+        idleDisconnect?.invalidate()
+        idleDisconnect = nil
+        invalidatePendingStart()
+        scheduleStart()
+    }
+
+    /// Release and cancellation both close the physical input immediately.
+    /// Let only the translation of authorized audio finish in the foreground.
+    func releaseMic() {
+        guard micHeld else { return }
+        micHeld = false
+        invalidatePendingStart()
+        resumeWhenActive = false
+        guard isListening else {
+            if finishingPress { scheduleDisconnect() }
+            return
+        }
+        translator.releaseInput()
+        finishingPress = true
+        isListening = false
+        micLevel = 0
+        scheduleDisconnect()
+    }
+
+    private func scheduleDisconnect() {
+        let generation = startGeneration
+        idleDisconnect?.invalidate()
+        idleDisconnect = clock.schedule(after: 30) { [weak self] in
+            guard let self, self.startGeneration == generation, !self.micHeld else { return }
+            self.stop()
+        }
+    }
+
+    /// Crossing a privacy boundary ends even an in-flight translation.
+    func cancelMicPress() {
+        guard requiresHold else { return }
+        resumeWhenActive = false
+        guard micHeld || isLaunching || presentingCaptions else { return }
+        stop()
+    }
+
+    /// Legacy continuous-mode toggle. In the live app only error recovery
+    /// actions (Settings or updating the app) are permitted on a tap.
     /// Starting always goes through the permission gate — after a denial,
     /// tapping the one button must re-explain the Settings fix instead of
     /// silently doing nothing forever (R8).
@@ -766,6 +824,7 @@ final class ConversationViewModel: ObservableObject {
             openSettings()
             return
         }
+        guard !requiresHold else { return }
         noteManualToggle()
         if isListening {
             stop()
@@ -817,6 +876,7 @@ final class ConversationViewModel: ObservableObject {
     /// Ensures mic permission, then starts listening. Called on every unmute
     /// and when resuming after an interruption.
     func beginListening() async {
+        guard !requiresHold || (micHeld && sceneIsActive && !isListening) else { return }
         // A revoked key is terminal for this build — an automatic resume
         // restarting the doomed connect-retry-fail loop would replace the
         // update sentence with "Verbinde…", which is a promise the app
@@ -865,7 +925,9 @@ final class ConversationViewModel: ObservableObject {
             return
         }
         isLaunching = false
+        guard !requiresHold || (micHeld && sceneIsActive) else { return }
         guard granted else {
+            if requiresHold { cancelMicPress() }
             diag("app", "microphone permission DENIED")
             micPermissionDenied = true
             errorMessage = strings.micDenied
@@ -885,6 +947,18 @@ final class ConversationViewModel: ObservableObject {
             return
         }
         hasEverStarted = true
+        if requiresHold, translator.isRunning, translator.inputReleased {
+            do {
+                try translator.resumeInput()
+                isListening = true
+                finishingPress = false
+            } catch {
+                stop()
+                errorMessage = strings.micFailed
+            }
+            return
+        }
+        finishingPress = false
         start()
     }
 
@@ -907,6 +981,12 @@ final class ConversationViewModel: ObservableObject {
     /// System took the audio away (backgrounded, phone call, Siri) or gave
     /// it back. User intent is unchanged, so listening resumes by itself.
     func handleScenePhase(_ phase: ScenePhase) {
+        if requiresHold && phase != .active {
+            sceneIsActive = false
+            cancelMicPress()
+            if phase == .background { DiagnosticLog.shared.flush() }
+            return
+        }
         switch phase {
         case .background:
             diag("app", "backgrounded (listening=\(isListening))")
@@ -961,6 +1041,10 @@ final class ConversationViewModel: ObservableObject {
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         // Thin caller: every decision below is in the seam, so the whole
         // ownership sequence is reachable from a test. GitHub #28.
+        if requiresHold {
+            if type == .began { cancelMicPress() }
+            return
+        }
         switch type {
         case .began:
             if noteInterruptionBegan() { stop() }
@@ -1294,7 +1378,12 @@ final class ConversationViewModel: ObservableObject {
     }
     #endif
 
-    init(clock: any TimerScheduling = WallClock()) {
+    init(clock: any TimerScheduling = WallClock(), requiresHold: Bool = true) {
+        #if DEBUG
+        self.requiresHold = requiresHold
+        #else
+        self.requiresHold = true
+        #endif
         self.clock = clock
         translator = GeminiLiveTranslationService(clock: clock)
         // Remote-support hatch. Picking German on the PARTNER wheel swaps the
@@ -1436,6 +1525,10 @@ final class ConversationViewModel: ObservableObject {
     }
 
     private func stop() {
+        micHeld = false
+        finishingPress = false
+        idleDisconnect?.invalidate()
+        idleDisconnect = nil
         // A stop of any kind voids a start still in flight — a stale grant
         // must not arrive afterwards and restart what was just stopped.
         // GitHub #13.

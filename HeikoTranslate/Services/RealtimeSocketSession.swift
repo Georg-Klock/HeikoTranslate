@@ -8,6 +8,15 @@ protocol LiveTranslationSocket: AnyObject {
     func connect()
     func close()
     func sendAudio(_ pcm16kData: Data)
+    func finishInput()
+}
+
+extension LiveTranslationSocket {
+    /// Give server VAD a trailing pause without recording the room.
+    func finishInput() {
+        let silence = Data(count: 3_200)  // 100 ms of 16 kHz mono PCM16
+        for _ in 0..<15 { sendAudio(silence) }
+    }
 }
 
 extension GeminiLiveSession: LiveTranslationSocket {}

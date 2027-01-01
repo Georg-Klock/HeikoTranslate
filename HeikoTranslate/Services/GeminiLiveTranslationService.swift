@@ -272,6 +272,10 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// `@MainActor` type. See `MicConverterBox`. GitHub #2.
     private let micConverters = MicConverterBox()
     private var tapInstalled = false
+    // A live WebSocket can finish a turn with the recording hardware off.
+    private(set) var inputReleased = false
+    private var pendingFinish: Set<Lang> = []
+    private var tailPlayer: CaptionPlayback?
     /// Which installed tap a buffer belongs to. Each install takes a new
     /// value, captured by value into that tap's block, and each teardown
     /// moves it on again; the main-actor hops drop a buffer whose value is no
@@ -668,6 +672,8 @@ final class GeminiLiveTranslationService: ObservableObject {
             diag("app", "start() while already running — tearing the previous run down first")
             stopSession()
         }
+        inputReleased = false
+        pendingFinish.removeAll()
         self.onServerRecovered = onServerRecovered
         self.onSessionsExhausted = onSessionsExhausted
         self.onMicUnrecoverable = onMicUnrecoverable
@@ -827,7 +833,51 @@ final class GeminiLiveTranslationService: ObservableObject {
     }
 
     /// Mute button — tears everything down.
+    /// Close the input synchronously. Do not wait for a network response,
+    /// translation, speech-end timer or the next run-loop iteration.
+    func releaseInput() {
+        guard isRunning, !inputReleased else { return }
+        inputReleased = true
+        stopAudioIO()
+        micWatchdog?.invalidate()
+        micLivenessTimer?.invalidate()
+        micLiveness.reset()
+        resetEchoRecovery()
+        audioGate = AudioGate()
+        // The pre-handshake buffer contains only audio from the hold. Its
+        // boundary must follow it, including on a slow connection.
+        pendingFinish = activePair
+        if isSendingAudio { finishReadyInputs() }
+    }
+
+    private func finishReadyInputs() {
+        for lang in pendingFinish.intersection(readySessions) {
+            sessions[lang]?.finishInput()
+            pendingFinish.remove(lang)
+        }
+    }
+
+    /// Only the owner pressing again may enter this path. Reuse the
+    /// translation stream and keep late responses from the previous press.
+    func resumeInput() throws {
+        guard isRunning, inputReleased else { return }
+        tailPlayer?.stop()
+        tailPlayer = nil
+        inputReleased = false
+        do {
+            try startAudioIO()
+            startWatchdogs()
+        } catch {
+            stopSession()
+            throw error
+        }
+    }
+
     func stopSession() {
+        tailPlayer?.stop()
+        tailPlayer = nil
+        pendingFinish.removeAll()
+        pendingAudio.removeAll()
         diag("app", "listening stopped; mic buffers this run=\(micBufferCount) peakRMS=\(Int(peakMicRMS))")
         if engine != .gemini, audioGate.offeredBytes > 0 { diag("audio", audioGate.summary) }
         DiagnosticLog.shared.flush()
@@ -858,7 +908,8 @@ final class GeminiLiveTranslationService: ObservableObject {
         isPlayingOutput = false
         outputActivityTimer?.invalidate()
         outputActivityTimer = nil
-        stopAudioIO()
+        if !inputReleased { stopAudioIO() }
+        inputReleased = false
         for s in sessions.values { s.close() }
         sessions = [:]
         // Clearing the tokens is what actually seals this run: every session
@@ -1061,7 +1112,7 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// teardown, and give up loudly through the same path (#87) when the
     /// rebuilds do not bring buffers back — no new user-facing copy.
     private func checkMicLiveness() {
-        guard isRunning else { return }
+        guard isRunning, !inputReleased else { return }
         let stalledFor = micLiveness.lastBufferAt.map { clock.now.timeIntervalSince($0) } ?? 0
         switch micLiveness.check(at: clock.now) {
         case .healthy, .notArmed:
@@ -1150,6 +1201,7 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// up. Shared by the startup and mid-run watchdogs, so the two rebuild the
     /// same way (#16's once-only wiring included).
     private func rebuildAudioIO() {
+        guard isRunning, !inputReleased else { return }
         stopAudioIO()
         do { try startAudioIO() } catch {
             diag("watchdog", "audio rebuild FAILED: \(error.localizedDescription)")
@@ -1164,7 +1216,7 @@ final class GeminiLiveTranslationService: ObservableObject {
     /// fixes it instantly, which is exactly what the manual mute/unmute was
     /// doing by hand.
     private func checkMicAlive() {
-        guard isRunning, micBufferCount == 0 else { return }
+        guard isRunning, !inputReleased, micBufferCount == 0 else { return }
         // Both rebuilds spent and the tap is still silent: give up LOUDLY.
         // This used to be a silent no-op — isRunning stayed true, the button
         // read as listening, and speaking did nothing, the exact state R8
@@ -1209,6 +1261,7 @@ final class GeminiLiveTranslationService: ObservableObject {
                 isSendingAudio = true
                 setActivity(.idle)
                 flushPendingAudio()
+                finishReadyInputs()
             }
         }
     }
@@ -1305,6 +1358,7 @@ final class GeminiLiveTranslationService: ObservableObject {
             dropBackoff[lang] = 0
             flushReplacementAudio(lang)
             openMicIfReady()
+            if isSendingAudio { finishReadyInputs() }
         case .audioChunk(let data):
             lastServerEventAt = clock.now
             lastContentAt[lang] = clock.now
@@ -2051,7 +2105,24 @@ final class GeminiLiveTranslationService: ObservableObject {
                 floatChannel[i] = Float(Int16(littleEndian: sample)) / 32768.0
             }
         }
-        playerNode.scheduleBuffer(buffer)
+        if inputReleased {
+            // Never restart the voice-processing engine to play a late reply.
+            do {
+                if tailPlayer == nil {
+                    #if DEBUG
+                    let muted = audioGraphForTesting != nil
+                    #else
+                    let muted = false
+                    #endif
+                    tailPlayer = try CaptionPlayback(format: playbackFormat, muted: muted)
+                }
+                tailPlayer?.enqueue(buffer)
+            } catch {
+                diag("audio", "output-only playback unavailable")
+            }
+        } else {
+            playerNode.scheduleBuffer(buffer)
+        }
     }
 }
 

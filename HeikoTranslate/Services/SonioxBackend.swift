@@ -114,6 +114,11 @@ final class SonioxBackend: NSObject, InterpreterBackend {
         }
     }
 
+    /// Close this press without closing the bidirectional connection.
+    func finishInput() {
+        send(text: #"{"type":"finalize"}"#, on: locked { stt })
+    }
+
     // MARK: Outgoing
 
     private var sttConfig: [String: Any] {
@@ -299,7 +304,7 @@ extension SonioxBackend: URLSessionWebSocketDelegate {
 /// - `original` tokens are the speaker's words (the input transcript);
 /// - `translation` tokens are the translation (the output transcript) and
 ///   the text to speak, in their own `language`;
-/// - `<end>` closes the utterance: the voice streams it opened are ended.
+/// - `<end>` or manual `<fin>` closes the utterance: the voice streams it opened are ended.
 struct SonioxTokenParser {
 
     enum Action: Equatable {
@@ -340,7 +345,7 @@ struct SonioxTokenParser {
 
         for token in tokens where (token["is_final"] as? Bool) == true {
             guard let text = token["text"] as? String else { continue }
-            if text == "<end>" { ended = true; continue }
+            if text == "<end>" || text == "<fin>" { ended = true; continue }
             if text.hasPrefix("<"), text.hasSuffix(">") { continue }   // other control tokens
             let language = token["language"] as? String
             switch token["translation_status"] as? String {

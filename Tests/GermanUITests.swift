@@ -58,13 +58,13 @@ final class GermanUITests: XCTestCase {
         "Verstehe",
         "Übersetze",
         "Mikrofon pausiert",
-        "Zum Sprechen antippen",
+        "Zum Sprechen gedrückt halten",
         // Reworded with GitHub #25: the one button now opens Settings in this
         // state, so the copy says what tapping does instead of sending Heiko to
         // hunt through a Settings app he cannot read.
         "Kein Mikrofonzugriff. Zum Öffnen der Einstellungen antippen.",
         "Mikrofon konnte nicht gestartet werden.",
-        "Mikrofon ist aus — bitte antippen.",
+        "Mikrofon ist aus. Zum Sprechen gedrückt halten.",
         "Verbindungsfehler. Bitte nochmal versuchen.",
         "Schlechte Verbindung — die Übersetzung kann darunter leiden.",
         "Keine Antwort vom Server — bitte Internetverbindung prüfen.",
@@ -173,7 +173,7 @@ final class GermanUITests: XCTestCase {
         XCTAssertEqual(g.hearing, "Verstehe")
         XCTAssertEqual(g.translating, "Übersetze")
         XCTAssertEqual(g.micPaused, "Mikrofon pausiert")
-        XCTAssertEqual(g.tapToSpeak, "Zum Sprechen antippen")
+        XCTAssertEqual(g.tapToSpeak, "Zum Sprechen gedrückt halten")
         XCTAssertEqual(g.micDenied, "Kein Mikrofonzugriff. Zum Öffnen der Einstellungen antippen.")
         XCTAssertEqual(g.micFailed, "Mikrofon konnte nicht gestartet werden.")
         XCTAssertEqual(g.connectionError, "Verbindungsfehler. Bitte nochmal versuchen.")

@@ -52,6 +52,8 @@ def run(device, both_displays=False, setup_key=False, engine="openai-realtime"):
             sys.exit("No matching device result. Check that the iPhone is unlocked and reachable.")
     report.pop("run")
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if report.get("presses") != 2 or report.get("releases") != 2 or not report.get("inputOff"):
+        return 1
     if both_displays and not all({1, 2} <= set(report.get(side, [])) for side in ("innerCounts", "coverCounts")):
         return 1
     if engine == "soniox" and both_displays:

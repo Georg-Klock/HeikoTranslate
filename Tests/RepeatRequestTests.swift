@@ -85,7 +85,7 @@ final class RepeatRequestTests: XCTestCase {
         XCTAssertEqual(resumed.slotNotice, resumed.connectionWarning,
                        "the informational notice is still the lowest occupant")
 
-        let stopped = VM(clock: clock)
+        let stopped = VM(clock: clock, requiresHold: false)
         stopped.forceListeningForTesting()
         stopped.showUnresolvedTurnNotice()
         stopped.toggleButton()                 // the stop branch; needs no session

@@ -5,6 +5,33 @@ import SwiftUI
 
 @MainActor
 final class DuoPresentationTests: XCTestCase {
+    /// The SwiftUI rings exceed the visible button. Verify UIKit delivers a
+    /// touch to the circle itself without sending a real microphone event.
+    func testLiveMicContactIsHittableOnlyOnTheVisibleCircle() async throws {
+        func findControl(in view: UIView) -> HoldToTalkControl.Contact? {
+            if let control = view as? HoldToTalkControl.Contact { return control }
+            for child in view.subviews {
+                if let control = findControl(in: child) { return control }
+            }
+            return nil
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive })
+        let window = UIWindow(windowScene: scene)
+        let host = UIHostingController(rootView: ContentView())
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        for _ in 0..<25 { await Task.yield() }
+        let control = try XCTUnwrap(findControl(in: host.view))
+        let center = CGPoint(x: control.bounds.midX, y: control.bounds.midY)
+        XCTAssertTrue(window.hitTest(control.convert(center, to: window), with: nil) === control)
+        XCTAssertFalse(control.point(inside: .zero, with: nil))
+        XCTAssertFalse(control.point(inside: CGPoint(x: -5, y: center.y), with: nil))
+        XCTAssertTrue(control.isAccessibilityElement)
+    }
+
     func testDraftIsLocalToEachReaderAndSettlesIntoOneSlot() {
         let model = ConversationViewModel()
         for turn in DuoScript.turns {
@@ -59,6 +86,16 @@ final class DuoPresentationTests: XCTestCase {
             XCTAssertTrue(pages.allSatisfy { !$0.isEmpty && !$0.contains("�") })
             XCTAssertEqual(pages.joined(), sentence)
         }
+    }
+
+    func testManualSonioxFinalizationClosesSpeechWithoutAddingControlText() {
+        var parser = SonioxTokenParser(pair: ["de", "en"])
+        let actions = parser.consume([
+            ["language": "en", "text": "Thank you", "translation_status": "translation", "is_final": true],
+            ["text": "<fin>", "is_final": true]
+        ])
+        XCTAssertEqual(Array(actions.suffix(2)), [.endSpeech(streamID: "u0-en"), .utteranceEnded])
+        XCTAssertFalse(actions.contains(.spoken(text: "<fin>")))
     }
 
     func testSonioxReplacementsNeverBecomeSpokenOrCommittedText() {
@@ -181,7 +218,9 @@ final class DuoPresentationTests: XCTestCase {
         let model = ConversationViewModel()
         model.permissionRequestForTesting = { true }
         model.serviceStartForTesting = { true }
-        await model.beginListening()
+        model.pressMic()
+        for _ in 0..<20 { await Task.yield() }
+        defer { model.releaseMic() }
         let starts = model.serviceStartCount
         XCTAssertEqual(starts, 1)
         for _ in 0..<3 {

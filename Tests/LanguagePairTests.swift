@@ -221,7 +221,7 @@ final class LanguagePairTests: XCTestCase {
         // on the seam would leave the same unreachable branch #28 shipped with.
         // Driven in the STOP direction because it needs no session to start;
         // `noteManualToggle()` runs before the branch either way.
-        let tapped = ConversationViewModel()
+        let tapped = ConversationViewModel(requiresHold: false)
         tapped.simulateInterruptionBeganForTesting()
         tapped.forceListeningForTesting()
         tapped.showMicNotice()
@@ -334,7 +334,7 @@ final class LanguagePairTests: XCTestCase {
         home: TurnLogic.Lang = .de, partner: TurnLogic.Lang = .en,
         clock: ManualClock = ManualClock()
     ) async -> ConversationViewModel {
-        let vm = ConversationViewModel(clock: clock)
+        let vm = ConversationViewModel(clock: clock, requiresHold: false)
         vm.homeLang = home
         vm.partnerLang = partner
         vm.permissionRequestForTesting = { true }

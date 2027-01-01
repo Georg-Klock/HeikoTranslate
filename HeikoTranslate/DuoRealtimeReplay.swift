@@ -8,6 +8,9 @@ final class DuoReplayAudioGraph: AudioGraphControlling {
     private let output: RealAudioGraph
     let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
     private var receive: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
+    private(set) var holds = 0
+    private(set) var releases = 0
+    var hasInput: Bool { receive != nil }
 
     init(output: RealAudioGraph) { self.output = output }
 
@@ -20,8 +23,8 @@ final class DuoReplayAudioGraph: AudioGraphControlling {
     func wirePlayer() { output.wirePlayer() }
     func startEngine() throws { try output.startEngine() }
     func inputFormat() -> AVAudioFormat { format }
-    func installTap(_ block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) { receive = block }
-    func removeTap() { receive = nil }
+    func installTap(_ block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) { holds += 1; receive = block }
+    func removeTap() { releases += 1; receive = nil }
     func startPlayback() { output.startPlayback() }
     func stopPlaybackAndEngine() { output.stopPlaybackAndEngine() }
     func deactivateSession() { output.deactivateSession() }
@@ -158,7 +161,12 @@ struct DuoRealtimeReplay: View {
                 guard cover.offersStart else { throw ReplayError.posture }
                 cover.armed = true
             }
-            await model.beginListening()
+            func startHold() async throws {
+                model.pressMic()
+                for _ in 0..<100 where !model.isListening { try await Task.sleep(for: .milliseconds(10)) }
+                guard model.isListening, graph.hasInput else { throw ReplayError.capture }
+            }
+            try await startHold()
             let clock = ContinuousClock()
             let deadline = clock.now + .seconds(55)
             if bothDisplays {
@@ -170,7 +178,7 @@ struct DuoRealtimeReplay: View {
             while clock.now < deadline {
                 try Task.checkCancellation()
                 if model.replayCredentialExpired { result = "expired_secret_key"; break }
-                if !model.isListening || model.errorMessage != nil { result = "connection_or_start_error"; break }
+                if !model.presentingCaptions || model.errorMessage != nil { result = "connection_or_start_error"; break }
                 sawHandshake = sawHandshake || model.replayHandshakeReady
                 if commitDelayMS.count < min(model.messages.count, sentAt.count) {
                     let delay = sentAt[commitDelayMS.count].duration(to: clock.now).components
@@ -179,16 +187,24 @@ struct DuoRealtimeReplay: View {
                 let eligible = model.replayHandshakeReady && clock.now >= quietUntil
                     && completedInputs < files.count && model.messages.count >= completedInputs
                 if eligible {
+                    if !model.isListening { try await startHold() }
                     let file = files[completedInputs]
                     try file.read(into: pcm, frameCount: frames)
                     graph.feed(pcm)
                     if file.framePosition >= file.length {
                         sentAt.append(clock.now)
+                        // Deliver the last 20 ms block, then lift before any
+                        // translation arrives. No room sound fills the gap.
+                        try await Task.sleep(for: .milliseconds(20))
+                        model.releaseMic()
+                        guard !model.isListening, !graph.hasInput else { throw ReplayError.capture }
                         completedInputs += 1
                         quietUntil = clock.now + .seconds(2)
                     }
-                } else {
+                } else if model.isListening {
                     graph.feed(silence)
+                } else if graph.hasInput {
+                    throw ReplayError.capture
                 }
                 if completedInputs == 2 && model.messages.count >= 2 {
                     if drainUntil == nil { drainUntil = clock.now + .seconds(3) }
@@ -196,6 +212,8 @@ struct DuoRealtimeReplay: View {
                 }
                 try await Task.sleep(for: .milliseconds(20))
             }
+        } catch ReplayError.capture {
+            result = "capture_boundary_error"
         } catch ReplayError.posture {
             result = "no_open_hinge"
         } catch ReplayError.cover {
@@ -220,6 +238,7 @@ struct DuoRealtimeReplay: View {
             "result": result, "engine": model.engine.rawValue, "handshake": sawHandshake,
             "innerCounts": inner.counts.sorted(), "coverCounts": outer.counts.sorted(),
             "autoActivated": autoActivated,
+            "presses": graph.holds, "releases": graph.releases, "inputOff": !graph.hasInput,
             "innerDraftUpdates": indices.map { inner.changes[$0] ?? 0 },
             "coverDraftUpdates": indices.map { outer.changes[$0] ?? 0 },
             "translationLeadMS": indices.map { index in
@@ -239,6 +258,6 @@ struct DuoRealtimeReplay: View {
         } catch { status = "Gerätetest · Ergebnis konnte nicht gespeichert werden" }
     }
 
-    private enum ReplayError: Error { case configuration, format, posture, cover }
+    private enum ReplayError: Error { case configuration, format, posture, cover, capture }
 }
 #endif
